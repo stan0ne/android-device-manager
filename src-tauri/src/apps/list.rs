@@ -358,7 +358,7 @@ async fn label_resolution_task(
         .collect();
 
     if needs_label.is_empty() {
-        eprintln!("[label-resolver] all {} apps resolved via --show-label", apps.len());
+        eprintln!("[label-resolver] all {} apps have usable labels — no APK pull needed", apps.len());
         return Ok(());
     }
 
