@@ -73,9 +73,15 @@ impl<'a> AppListReader<'a> {
             let enabled: bool = !disabled_set.contains(&package);
             let meta: PackageMeta = dumpsys_meta.get(&package).cloned().unwrap_or_default();
 
+            let app_name: String = if !meta.label.is_empty() {
+                meta.label.clone()
+            } else {
+                package.clone()
+            };
+
             apps.push(InstalledApp {
                 package_name: package.clone(),
-                app_name: package.clone(), // Will be resolved in background
+                app_name,
                 version_name: meta.version_name,
                 version_code: meta.version_code,
                 apk_path: path,
@@ -326,7 +332,17 @@ async fn label_resolution_task(
         show_label_results.len(),
     );
 
-    // Step 2: APK pull + parse fallback for apps still showing placeholder labels
+    // Step 2: Skip apps that already have a valid label from dumpsys
+    for app_info in apps {
+        if !resolved.contains(&app_info.package_name)
+            && !is_placeholder_label(&app_info.app_name, &app_info.package_name)
+        {
+            resolved.insert(app_info.package_name.clone());
+            // No need to emit — the initial list already carried this label
+        }
+    }
+
+    // Step 3: APK pull + parse fallback for apps still showing placeholder labels
     static COUNTER: AtomicU64 = AtomicU64::new(0);
 
     let needs_label: Vec<(String, String)> = apps
