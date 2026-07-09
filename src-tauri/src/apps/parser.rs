@@ -143,17 +143,44 @@ pub fn parse_dumpsys_packages(output: &str) -> HashMap<String, PackageMeta> {
         } else if let Some(value) = trimmed.strip_prefix("firstInstallTime=") {
             entry(&mut map, &package).installed_at = parse_timestamp(value);
         } else if trimmed.contains("applicationInfo=") {
-            if let Some(pos) = trimmed.find("label=") {
-                let after: &str = &trimmed[pos + 6..];
-                let value: &str = after.split(',').next().unwrap_or("").trim();
-                if !value.is_empty() {
-                    entry(&mut map, &package).label = value.to_string();
+            if let Some(label) = extract_label_from_line(trimmed) {
+                entry(&mut map, &package).label = label;
+            }
+        } else {
+            // Some Android/OEM versions put label on a separate line
+            if let Some(label) = extract_label_from_line(trimmed) {
+                let meta: &mut PackageMeta = entry(&mut map, &package);
+                if meta.label.is_empty() {
+                    meta.label = label;
                 }
             }
         }
     }
 
     map
+}
+
+/// Extract label value from a line containing `label=` or `label:`.
+/// Handles comma-separated fields, quotes, and various spacing.
+fn extract_label_from_line(line: &str) -> Option<String> {
+    let trimmed: &str = line.trim();
+    for needle in &["label=", "label:"] {
+        if let Some(pos) = trimmed.find(needle) {
+            let after: &str = &trimmed[pos + needle.len()..];
+            // Take up to comma, closing brace, or end
+            let value: &str = after
+                .split(|c| c == ',' || c == '}' || c == ')')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .trim_matches('"')
+                .trim();
+            if !value.is_empty() && !value.starts_with("0x") && !value.chars().all(|c| c.is_ascii_digit()) {
+                return Some(value.to_string());
+            }
+        }
+    }
+    None
 }
 
 /// Parse `enabled=` from a single package `dumpsys` dump.
