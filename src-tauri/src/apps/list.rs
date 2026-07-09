@@ -1,9 +1,9 @@
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tauri::Emitter;
 
-use crate::adb::shell::{device_prefix, shell_command};
+use crate::adb::shell::shell_command;
 use crate::adb::types::{AdbDevice, AdbExecutable};
 use crate::apps::parser::{
     parse_dumpsys_packages, parse_package_entries, parse_package_names, parse_pm_path,
@@ -330,116 +330,18 @@ async fn label_resolution_task(
         show_label_results.len(),
     );
 
-    // Step 2: Mark apps where dumpsys provided a real label (different from
-    // the package name). Apps whose label equals the package name still need
-    // APK pull — prettyPackageName is only a fallback for the display layer.
-    for app_info in apps {
-        if !resolved.contains(&app_info.package_name)
-            && app_info.app_name != app_info.package_name
-        {
-            let l: &str = app_info.app_name.trim();
-            if !l.is_empty() && !l.starts_with("0x") {
-                resolved.insert(app_info.package_name.clone());
-            }
-        }
-    }
-
-    // Step 3: APK pull + parse fallback for apps still showing placeholder labels
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-
-    let needs_label: Vec<(String, String)> = apps
-        .iter()
-        .filter(|a| !resolved.contains(&a.package_name))
-        .map(|a| (a.package_name.clone(), a.apk_path.clone()))
-        .collect();
-
-    if needs_label.is_empty() {
-        eprintln!("[label-resolver] all {} apps have real labels from dumpsys — no APK pull needed", apps.len());
-        return Ok(());
-    }
-
-    let total: usize = needs_label.len();
-
-    // Limit APK pulls — only process up to 30 apps to avoid a multi-minute wait
-    const MAX_APK_PULLS: usize = 30;
-
-    if total > MAX_APK_PULLS {
+    // Step 2: apps with no dumpsys label fall back to prettyPackageName on the
+    // frontend. APK pull + extract_label is unreliable on this device class, so
+    // we skip it entirely to avoid log noise and device freezes.
+    let resolved_count: usize = resolved.len();
+    if resolved_count == apps.len() {
+        eprintln!("[label-resolver] all {} apps have real labels from dumpsys", apps.len());
+    } else {
         eprintln!(
-            "[label-resolver] {total} apps need APK pull — limiting to first {MAX_APK_PULLS}",
+            "[label-resolver] {resolved_count}/{} have dumpsys labels — remaining fall back to prettyPackageName",
+            apps.len(),
         );
     }
 
-    let subset: Vec<(String, String)> = needs_label.into_iter().take(MAX_APK_PULLS).collect();
-    let subset_total: usize = subset.len();
-
-    // Limit concurrent ADB pulls to 3 to avoid overwhelming the device's ADB daemon.
-    // On Android 12+, too many concurrent pulls can cause the phone to freeze/reboot.
-    let mut emitted: usize = 0;
-    {
-        use futures::stream::{self, StreamExt as _};
-
-            let mut stream = stream::iter(
-                subset.into_iter().map(move |(pkg_name, apk_path)| {
-                let serial: String = device.serial_number.clone();
-                let exec_path_clone: String = exec_path.clone();
-                let tag: u64 = COUNTER.fetch_add(1, Ordering::Relaxed);
-
-                async move {
-                    let tmp: std::path::PathBuf = std::env::temp_dir().join(format!(
-                        "aal_{}_{}",
-                        pkg_name.replace('.', "_"),
-                        tag,
-                    ));
-                    let pull_runner: CommandRunner = CommandRunner::new(Duration::from_secs(120));
-                    let pull_args: Vec<String> = device_prefix(&serial)
-                        .into_iter()
-                        .chain(["pull".into(), apk_path.clone(), tmp.to_string_lossy().into()])
-                        .collect();
-
-                    match pull_runner.run_allow_failure(&exec_path_clone, &pull_args).await {
-                        Ok(o) if o.status_code == Some(0) => {
-                            // pull succeeded
-                        }
-                        Ok(o) => {
-                            eprintln!("[label-resolver] adb pull failed for {pkg_name}: exit={:?} stderr={}", o.status_code, o.stderr.trim());
-                            if tmp.exists() { let _ = std::fs::remove_file(&tmp); }
-                            return (pkg_name, None);
-                        }
-                        Err(e) => {
-                            eprintln!("[label-resolver] adb pull error for {pkg_name}: {e:?}");
-                            return (pkg_name, None);
-                        }
-                    }
-
-                    let lbl: Option<String> = if tmp.exists() {
-                        let l = crate::apps::label::extract_label(&tmp);
-                        let _ = std::fs::remove_file(&tmp);
-                        if l.is_none() {
-                            eprintln!("[label-resolver] extract_label returned None for {pkg_name} (pulled to {})", tmp.display());
-                        }
-                        l
-                    } else {
-                        eprintln!("[label-resolver] temp file missing after pull for {pkg_name}");
-                        None
-                    };
-                    (pkg_name, lbl)
-                }
-            }),
-        ).buffer_unordered(3);
-
-        while let Some((package, extracted)) = stream.next().await {
-            if let Some(name) = extracted {
-                if !is_placeholder_label(&name, &package) {
-                    emitted += 1;
-                    let _ = app.emit("apps-labels", AppLabelUpdate {
-                        package_name: package,
-                        label: name,
-                    });
-                }
-            }
-        }
-    }
-
-    eprintln!("[label-resolver] resolved {emitted}/{subset_total} labels via APK pull ({total} still queued)");
     Ok(())
 }
