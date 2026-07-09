@@ -250,7 +250,7 @@ fn is_placeholder_label(label: &str, package_name: &str) -> bool {
     l.is_empty() || l == package_name || l.starts_with("0x") || l.chars().all(|c| c.is_ascii_digit())
 }
 
-static LABEL_RESOLUTION_RUNNING: AtomicBool = AtomicBool::new(false);
+static LABEL_RESOLUTION_DONE: AtomicBool = AtomicBool::new(false);
 
 fn spawn_label_resolution(
     app: tauri::AppHandle,
@@ -258,14 +258,12 @@ fn spawn_label_resolution(
     device: AdbDevice,
     apps: Vec<InstalledApp>,
 ) {
-    if LABEL_RESOLUTION_RUNNING.swap(true, Ordering::Relaxed) {
-        eprintln!("[label-resolver] SKIPPED — previous resolution still in progress");
-        return;
+    if LABEL_RESOLUTION_DONE.swap(true, Ordering::Relaxed) {
+        return; // Already resolved once this session
     }
 
     tauri::async_runtime::spawn(async move {
         let result = label_resolution_task(&app, &executable, &device, &apps).await;
-        LABEL_RESOLUTION_RUNNING.store(false, Ordering::Relaxed);
         if let Err(msg) = result {
             eprintln!("[label-resolver] error: {msg}");
         }
