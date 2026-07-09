@@ -332,13 +332,19 @@ async fn label_resolution_task(
         show_label_results.len(),
     );
 
-    // Step 2: Skip apps that already have a valid label from dumpsys
+    // Step 2: Skip apps that already have a usable label from dumpsys.
+    // We're more lenient here than is_placeholder_label: even if the label
+    // equals the package name, the frontend's prettyPackageName() handles it.
+    // We only reject truly garbage labels that can't be displayed at all.
     for app_info in apps {
-        if !resolved.contains(&app_info.package_name)
-            && !is_placeholder_label(&app_info.app_name, &app_info.package_name)
-        {
-            resolved.insert(app_info.package_name.clone());
-            // No need to emit — the initial list already carried this label
+        if !resolved.contains(&app_info.package_name) {
+            let l: &str = app_info.app_name.trim();
+            let usable: bool = !l.is_empty()
+                && !l.starts_with("0x")
+                && !l.chars().all(|c| c.is_ascii_digit());
+            if usable {
+                resolved.insert(app_info.package_name.clone());
+            }
         }
     }
 
