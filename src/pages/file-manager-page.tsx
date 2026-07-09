@@ -125,7 +125,7 @@ export function FileManagerPage(): ReactElement {
 
   return (
     <div
-      className="flex h-[calc(100vh-3rem)] flex-col"
+      className="flex h-full flex-col p-6"
       onDragLeave={() => {
         dragDepth.current -= 1;
       }}

@@ -37,13 +37,6 @@ export function AppManagerPage(): ReactElement {
     (action: AppAction): void => {
       if (selectedPackages.size === 0) return;
 
-      if (action === "uninstall" || action === "disable") {
-        const label = action === "uninstall" ? "uninstall" : "disable";
-        if (!window.confirm(`${label} ${selectedPackages.size} selected ${selectedPackages.size === 1 ? "application" : "applications"}?`)) {
-          return;
-        }
-      }
-
       const apps = useAppsStore.getState().apps;
       for (const pkg of selectedPackages) {
         const app = apps.find((a) => a.packageName === pkg);
@@ -166,7 +159,7 @@ export function AppManagerPage(): ReactElement {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex h-full flex-col p-6">
       <AppToolbar
         filter={filter}
         loading={progress !== null && !progress.done}
@@ -178,10 +171,10 @@ export function AppManagerPage(): ReactElement {
         sort={sort}
       />
       <AppProgressBar progress={progress} />
-      <div className="flex items-center justify-end px-1 py-1">
+      <div className="flex shrink-0 items-center justify-end px-1 py-1">
         <QueueIndicator />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 overflow-auto pb-12">
         <AppTable
           apps={visibleApps}
           selectedPackages={selectedPackages}

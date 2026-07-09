@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use tauri::Emitter;
@@ -243,112 +244,162 @@ fn is_placeholder_label(label: &str, package_name: &str) -> bool {
     l.is_empty() || l == package_name || l.starts_with("0x") || l.chars().all(|c| c.is_ascii_digit())
 }
 
+static LABEL_RESOLUTION_RUNNING: AtomicBool = AtomicBool::new(false);
+
 fn spawn_label_resolution(
     app: tauri::AppHandle,
     executable: AdbExecutable,
     device: AdbDevice,
     apps: Vec<InstalledApp>,
 ) {
+    if LABEL_RESOLUTION_RUNNING.swap(true, Ordering::Relaxed) {
+        eprintln!("[label-resolver] SKIPPED — previous resolution still in progress");
+        return;
+    }
+
     tauri::async_runtime::spawn(async move {
-        let runner: CommandRunner = CommandRunner::new(Duration::from_secs(30));
-        let exec_path: String = executable.path.clone();
+        let result = label_resolution_task(&app, &executable, &device, &apps).await;
+        LABEL_RESOLUTION_RUNNING.store(false, Ordering::Relaxed);
+        if let Err(msg) = result {
+            eprintln!("[label-resolver] error: {msg}");
+        }
+    });
+}
 
-        // Step 1: --show-label (API 30+, fails silently on older devices)
-        let show_label_output: String = {
-            let args: Vec<String> = shell_command(&device.serial_number, "pm list packages --show-label");
-            match runner.run_allow_failure(&exec_path, &args).await {
-                Ok(o) if o.status_code == Some(0) => o.stdout,
-                _ => String::new(),
+async fn label_resolution_task(
+    app: &tauri::AppHandle,
+    executable: &AdbExecutable,
+    device: &AdbDevice,
+    apps: &[InstalledApp],
+) -> Result<(), String> {
+    let runner: CommandRunner = CommandRunner::new(Duration::from_secs(30));
+    let exec_path: String = executable.path.clone();
+
+    // Step 1: --show-label (API 30+, fails silently on older devices)
+    let show_label_output: String = {
+        let args: Vec<String> = shell_command(&device.serial_number, "pm list packages --show-label");
+        match runner.run_allow_failure(&exec_path, &args).await {
+            Ok(o) if o.status_code == Some(0) => o.stdout,
+            Ok(o) => {
+                eprintln!("[label-resolver] --show-label command failed (exit={:?}): stderr={}", o.status_code, o.stderr.trim());
+                String::new()
             }
-        };
-        let show_label_results: std::collections::HashMap<String, String> =
-            crate::apps::parser::parse_show_label(&show_label_output);
-
-        let mut resolved: std::collections::HashSet<String> = std::collections::HashSet::new();
-
-        for app_info in &apps {
-            if let Some(label) = show_label_results.get(&app_info.package_name) {
-                if !is_placeholder_label(label, &app_info.package_name) {
-                    resolved.insert(app_info.package_name.clone());
-                    let _ = app.emit("apps-labels", AppLabelUpdate {
-                        package_name: app_info.package_name.clone(),
-                        label: label.clone(),
-                    });
-                }
+            Err(e) => {
+                eprintln!("[label-resolver] --show-label command error: {e:?}");
+                String::new()
             }
         }
+    };
 
-        // Step 2: APK pull + parse fallback for apps still showing placeholder labels
-        use futures::stream::FuturesUnordered;
-        use futures::StreamExt as _;
-        use std::sync::atomic::{AtomicU64, Ordering};
+    if show_label_output.is_empty() {
+        eprintln!("[label-resolver] --show-label returned EMPTY or failed — the device may not support it (expected on API <30, unusual on API 30+)");
+    } else {
+        let preview: String = show_label_output.chars().take(300).collect();
+        eprintln!("[label-resolver] --show-label raw output (first 300 chars): {preview:?}");
+    }
 
-        static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let show_label_results: std::collections::HashMap<String, String> =
+        crate::apps::parser::parse_show_label(&show_label_output);
 
-        let needs_label: Vec<(String, String)> = apps
-            .iter()
-            .filter(|a| !resolved.contains(&a.package_name))
-            .map(|a| (a.package_name.clone(), a.apk_path.clone()))
-            .collect();
+    let mut resolved: std::collections::HashSet<String> = std::collections::HashSet::new();
 
-        if needs_label.is_empty() {
-            eprintln!("[label-resolver] all {} apps resolved via --show-label", apps.len());
-            return;
-        }
+    let mut show_label_matched: usize = 0;
+    let mut show_label_placeholder: usize = 0;
 
-        let total: usize = needs_label.len();
-
-        eprintln!(
-            "[label-resolver] {total} apps need APK pull fallback (--show-label not available on API <30)",
-        );
-
-        let mut emitted: usize = 0;
-        let mut stream: FuturesUnordered<_> = needs_label.into_iter().map(move |(pkg_name, apk_path)| {
-            let serial: String = device.serial_number.clone();
-            let exec_path_clone: String = exec_path.clone();
-            let tag: u64 = COUNTER.fetch_add(1, Ordering::Relaxed);
-
-            async move {
-                let tmp: std::path::PathBuf = std::env::temp_dir().join(format!(
-                    "aal_{}_{}",
-                    pkg_name.replace('.', "_"),
-                    tag,
-                ));
-                let pull_runner: CommandRunner = CommandRunner::new(Duration::from_secs(30));
-                let pull_args: Vec<String> = device_prefix(&serial)
-                    .into_iter()
-                    .chain(["pull".into(), apk_path.clone(), tmp.to_string_lossy().into()])
-                    .collect();
-
-                match pull_runner.run_allow_failure(&exec_path_clone, &pull_args).await {
-                    Ok(o) if o.status_code == Some(0) => {
-                        // pull succeeded
-                    }
-                    Ok(o) => {
-                        eprintln!("[label-resolver] adb pull failed for {pkg_name}: exit={:?} stderr={}", o.status_code, o.stderr.trim());
-                        if tmp.exists() { let _ = std::fs::remove_file(&tmp); }
-                        return (pkg_name, None);
-                    }
-                    Err(e) => {
-                        eprintln!("[label-resolver] adb pull error for {pkg_name}: {e:?}");
-                        return (pkg_name, None);
-                    }
-                }
-
-                let lbl: Option<String> = if tmp.exists() {
-                    let l = crate::apps::label::extract_label(&tmp);
-                    let _ = std::fs::remove_file(&tmp);
-                    if l.is_none() {
-                        eprintln!("[label-resolver] extract_label returned None for {pkg_name} (pulled to {})", tmp.display());
-                    }
-                    l
-                } else {
-                    eprintln!("[label-resolver] temp file missing after pull for {pkg_name}");
-                    None
-                };
-                (pkg_name, lbl)
+    for app_info in apps {
+        if let Some(label) = show_label_results.get(&app_info.package_name) {
+            if !is_placeholder_label(label, &app_info.package_name) {
+                resolved.insert(app_info.package_name.clone());
+                show_label_matched += 1;
+                let _ = app.emit("apps-labels", AppLabelUpdate {
+                    package_name: app_info.package_name.clone(),
+                    label: label.clone(),
+                });
+            } else {
+                show_label_placeholder += 1;
             }
-        }).collect();
+        }
+    }
+
+    eprintln!(
+        "[label-resolver] --show-label: {show_label_matched} matched, {show_label_placeholder} placeholder, {} total entries in output",
+        show_label_results.len(),
+    );
+
+    // Step 2: APK pull + parse fallback for apps still showing placeholder labels
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    let needs_label: Vec<(String, String)> = apps
+        .iter()
+        .filter(|a| !resolved.contains(&a.package_name))
+        .map(|a| (a.package_name.clone(), a.apk_path.clone()))
+        .collect();
+
+    if needs_label.is_empty() {
+        eprintln!("[label-resolver] all {} apps resolved via --show-label", apps.len());
+        return Ok(());
+    }
+
+    let total: usize = needs_label.len();
+
+    eprintln!(
+        "[label-resolver] {total} apps need APK pull fallback (--show-label not available on API <30)",
+    );
+
+    // Limit concurrent ADB pulls to 3 to avoid overwhelming the device's ADB daemon.
+    // On Android 12+, too many concurrent pulls can cause the phone to freeze/reboot.
+    let mut emitted: usize = 0;
+    {
+        use futures::stream::{self, StreamExt as _};
+
+        let mut stream = stream::iter(
+            needs_label.into_iter().map(move |(pkg_name, apk_path)| {
+                let serial: String = device.serial_number.clone();
+                let exec_path_clone: String = exec_path.clone();
+                let tag: u64 = COUNTER.fetch_add(1, Ordering::Relaxed);
+
+                async move {
+                    let tmp: std::path::PathBuf = std::env::temp_dir().join(format!(
+                        "aal_{}_{}",
+                        pkg_name.replace('.', "_"),
+                        tag,
+                    ));
+                    let pull_runner: CommandRunner = CommandRunner::new(Duration::from_secs(120));
+                    let pull_args: Vec<String> = device_prefix(&serial)
+                        .into_iter()
+                        .chain(["pull".into(), apk_path.clone(), tmp.to_string_lossy().into()])
+                        .collect();
+
+                    match pull_runner.run_allow_failure(&exec_path_clone, &pull_args).await {
+                        Ok(o) if o.status_code == Some(0) => {
+                            // pull succeeded
+                        }
+                        Ok(o) => {
+                            eprintln!("[label-resolver] adb pull failed for {pkg_name}: exit={:?} stderr={}", o.status_code, o.stderr.trim());
+                            if tmp.exists() { let _ = std::fs::remove_file(&tmp); }
+                            return (pkg_name, None);
+                        }
+                        Err(e) => {
+                            eprintln!("[label-resolver] adb pull error for {pkg_name}: {e:?}");
+                            return (pkg_name, None);
+                        }
+                    }
+
+                    let lbl: Option<String> = if tmp.exists() {
+                        let l = crate::apps::label::extract_label(&tmp);
+                        let _ = std::fs::remove_file(&tmp);
+                        if l.is_none() {
+                            eprintln!("[label-resolver] extract_label returned None for {pkg_name} (pulled to {})", tmp.display());
+                        }
+                        l
+                    } else {
+                        eprintln!("[label-resolver] temp file missing after pull for {pkg_name}");
+                        None
+                    };
+                    (pkg_name, lbl)
+                }
+            }),
+        ).buffer_unordered(3);
 
         while let Some((package, extracted)) = stream.next().await {
             if let Some(name) = extracted {
@@ -361,7 +412,8 @@ fn spawn_label_resolution(
                 }
             }
         }
+    }
 
-        eprintln!("[label-resolver] resolved {emitted}/{total} labels via APK pull");
-    });
+    eprintln!("[label-resolver] resolved {emitted}/{total} labels via APK pull");
+    Ok(())
 }

@@ -28,7 +28,7 @@ export function DashboardPage(): ReactElement {
   }
 
   if (dashboardState?.summary !== undefined && dashboardState.summary !== null) {
-    return <DeviceOverview summary={dashboardState.summary} />;
+    return <div className="p-6"><DeviceOverview summary={dashboardState.summary} /></div>;
   }
 
   if (dashboardState?.adbState.status === "unauthorized") {
