@@ -330,17 +330,15 @@ async fn label_resolution_task(
         show_label_results.len(),
     );
 
-    // Step 2: Skip apps that already have a usable label from dumpsys.
-    // We're more lenient here than is_placeholder_label: even if the label
-    // equals the package name, the frontend's prettyPackageName() handles it.
-    // We only reject truly garbage labels that can't be displayed at all.
+    // Step 2: Mark apps where dumpsys provided a real label (different from
+    // the package name). Apps whose label equals the package name still need
+    // APK pull — prettyPackageName is only a fallback for the display layer.
     for app_info in apps {
-        if !resolved.contains(&app_info.package_name) {
+        if !resolved.contains(&app_info.package_name)
+            && app_info.app_name != app_info.package_name
+        {
             let l: &str = app_info.app_name.trim();
-            let usable: bool = !l.is_empty()
-                && !l.starts_with("0x")
-                && !l.chars().all(|c| c.is_ascii_digit());
-            if usable {
+            if !l.is_empty() && !l.starts_with("0x") {
                 resolved.insert(app_info.package_name.clone());
             }
         }
@@ -356,15 +354,23 @@ async fn label_resolution_task(
         .collect();
 
     if needs_label.is_empty() {
-        eprintln!("[label-resolver] all {} apps have usable labels — no APK pull needed", apps.len());
+        eprintln!("[label-resolver] all {} apps have real labels from dumpsys — no APK pull needed", apps.len());
         return Ok(());
     }
 
     let total: usize = needs_label.len();
 
-    eprintln!(
-        "[label-resolver] {total} apps need APK pull fallback (--show-label not available on API <30)",
-    );
+    // Limit APK pulls — only process up to 30 apps to avoid a multi-minute wait
+    const MAX_APK_PULLS: usize = 30;
+
+    if total > MAX_APK_PULLS {
+        eprintln!(
+            "[label-resolver] {total} apps need APK pull — limiting to first {MAX_APK_PULLS}",
+        );
+    }
+
+    let subset: Vec<(String, String)> = needs_label.into_iter().take(MAX_APK_PULLS).collect();
+    let subset_total: usize = subset.len();
 
     // Limit concurrent ADB pulls to 3 to avoid overwhelming the device's ADB daemon.
     // On Android 12+, too many concurrent pulls can cause the phone to freeze/reboot.
@@ -372,8 +378,8 @@ async fn label_resolution_task(
     {
         use futures::stream::{self, StreamExt as _};
 
-        let mut stream = stream::iter(
-            needs_label.into_iter().map(move |(pkg_name, apk_path)| {
+            let mut stream = stream::iter(
+                subset.into_iter().map(move |(pkg_name, apk_path)| {
                 let serial: String = device.serial_number.clone();
                 let exec_path_clone: String = exec_path.clone();
                 let tag: u64 = COUNTER.fetch_add(1, Ordering::Relaxed);
@@ -434,6 +440,6 @@ async fn label_resolution_task(
         }
     }
 
-    eprintln!("[label-resolver] resolved {emitted}/{total} labels via APK pull");
+    eprintln!("[label-resolver] resolved {emitted}/{subset_total} labels via APK pull ({total} still queued)");
     Ok(())
 }

@@ -8,16 +8,51 @@ use zip::ZipArchive;
 /// A literal label is used directly; a `@string/...` reference is resolved through
 /// `resources.arsc`. This avoids any dependency on a host `aapt` binary.
 pub fn extract_label(apk: &Path) -> Option<String> {
-    let file = std::fs::File::open(apk).ok()?;
-    let mut archive: ZipArchive<std::fs::File> = ZipArchive::new(file).ok()?;
+    let file = match std::fs::File::open(apk) {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("[extract_label] File::open failed for {apk:?}: {e}");
+            return None;
+        }
+    };
 
-    let manifest: Vec<u8> = read_entry(&mut archive, "AndroidManifest.xml")?;
-    let parsed_label = parse_manifest_label(&manifest)?;
-    match parsed_label {
-        LabelValue::Literal(value) => Some(value),
-        LabelValue::Reference(res_id) => {
-            let arsc = read_entry(&mut archive, "resources.arsc")?;
+    let mut archive: ZipArchive<std::fs::File> = match ZipArchive::new(file) {
+        Ok(a) => a,
+        Err(e) => {
+            eprintln!("[extract_label] ZipArchive::new failed for {apk:?}: {e}");
+            return None;
+        }
+    };
+
+    let manifest: Vec<u8> = match read_entry(&mut archive, "AndroidManifest.xml") {
+        Some(m) => m,
+        None => {
+            eprintln!(
+                "[extract_label] AndroidManifest.xml not found in {apk:?} (entries={})",
+                archive.len(),
+            );
+            return None;
+        }
+    };
+
+    match parse_manifest_label(&manifest) {
+        Some(LabelValue::Literal(value)) => Some(value),
+        Some(LabelValue::Reference(res_id)) => {
+            let arsc = match read_entry(&mut archive, "resources.arsc") {
+                Some(a) => a,
+                None => {
+                    eprintln!("[extract_label] resources.arsc not found for Reference label in {apk:?}");
+                    return None;
+                }
+            };
             resolve_string_resource(&arsc, res_id)
+        }
+        None => {
+            eprintln!(
+                "[extract_label] parse_manifest_label returned None for {apk:?} (manifest size={})",
+                manifest.len(),
+            );
+            None
         }
     }
 }
