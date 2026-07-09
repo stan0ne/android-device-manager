@@ -14,8 +14,10 @@ export function DeviceInfoPage(): ReactElement {
   const load: () => Promise<void> = useDeviceInfoStore((state) => state.load);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (status !== "ready") {
+      void load();
+    }
+  }, [load, status]);
 
   if (status === "loading" || status === "idle") {
     return <LoadingView label="Loading device information..." />;

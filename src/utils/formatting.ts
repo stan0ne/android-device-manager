@@ -22,3 +22,25 @@ export function formatPercentage(available: number, total: number): string {
 
   return `${Math.round((available / total) * 100)}%`;
 }
+
+const GENERIC_SEGMENTS = new Set([
+  "com", "org", "net", "io", "co", "me",
+  "android", "google", "app", "apps",
+  "service", "services", "provider", "providers",
+]);
+
+export function prettyPackageName(packageName: string): string {
+  const segments: string[] = packageName.split(".");
+  const meaningful: string[] = segments.filter((s) => !GENERIC_SEGMENTS.has(s));
+
+  if (meaningful.length === 0) {
+    return packageName;
+  }
+
+  // take the last 1-2 meaningful segments, rightmost first
+  const parts: string[] = meaningful.slice(-2).map((s) =>
+    s.charAt(0).toUpperCase() + s.slice(1),
+  );
+
+  return parts.join(" ");
+}

@@ -1,1 +1,181 @@
-pub struct FileTransfer;
+use crate::adb::shell::device_prefix;
+use crate::adb::types::{AdbDevice, AdbExecutable};
+use crate::errors::AppError;
+use crate::files::types::{FileContent, FileNotify, FileProgress};
+use crate::utils::command_runner::CommandRunner;
+use base64::Engine;
+use tauri::Emitter;
+
+pub struct FileTransfer<'a> {
+    runner: &'a CommandRunner,
+}
+
+impl<'a> FileTransfer<'a> {
+    pub fn new(runner: &'a CommandRunner) -> Self {
+        Self { runner }
+    }
+
+    pub async fn download_file(
+        &self,
+        app: &tauri::AppHandle,
+        executable: &AdbExecutable,
+        device: &AdbDevice,
+        device_path: &str,
+    ) -> Result<FileContent, AppError> {
+        emit_progress(app, "Pulling file", 0, 2);
+
+        let name: String = device_path
+            .rsplit('/')
+            .next()
+            .unwrap_or("file")
+            .to_string();
+        let tmp_path: std::path::PathBuf =
+            std::env::temp_dir().join(format!("android_file_wiz_{}", sanitize(&name)));
+
+        let pull_args: Vec<String> = device_prefix(&device.serial_number)
+            .into_iter()
+            .chain([
+                "pull".to_string(),
+                device_path.to_string(),
+                tmp_path.to_string_lossy().to_string(),
+            ])
+            .collect();
+
+        self.runner.run(&executable.path, &pull_args).await.map_err(|error| {
+            AppError::Parse {
+                message: format!("Could not download {device_path}."),
+                command_output: error.to_string(),
+            }
+        })?;
+
+        let bytes: Vec<u8> = std::fs::read(&tmp_path).map_err(|error| AppError::Parse {
+            message: format!("Could not read the downloaded file {}.", tmp_path.display()),
+            command_output: error.to_string(),
+        })?;
+        let _ = std::fs::remove_file(&tmp_path);
+
+        let data_base64: String = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        let mime_type: String = guess_mime(&name);
+
+        emit_progress(app, "Ready", 2, 2);
+        finish_progress(app);
+        notify(app, "success", &format!("Downloaded {name}"));
+
+        Ok(FileContent {
+            name,
+            data_base64,
+            mime_type,
+        })
+    }
+
+    pub async fn upload_file(
+        &self,
+        app: &tauri::AppHandle,
+        executable: &AdbExecutable,
+        device: &AdbDevice,
+        device_dir: &str,
+        filename: &str,
+        data_base64: &str,
+    ) -> Result<(), AppError> {
+        notify(app, "info", &format!("Uploading {filename}..."));
+        emit_progress(app, "Decoding data", 0, 3);
+
+        let bytes: Vec<u8> = base64::engine::general_purpose::STANDARD
+            .decode(data_base64.trim())
+            .map_err(|error| AppError::Parse {
+                message: "The uploaded file data was not valid base64.".to_string(),
+                command_output: error.to_string(),
+            })?;
+
+        let tmp_path: std::path::PathBuf =
+            std::env::temp_dir().join(format!("android_file_wiz_{}", sanitize(filename)));
+        std::fs::write(&tmp_path, &bytes).map_err(|error| AppError::Parse {
+            message: format!("Could not prepare {filename} for upload."),
+            command_output: error.to_string(),
+        })?;
+
+        emit_progress(app, "Pushing file", 1, 3);
+        let destination: String = format!("{}/{}", device_dir.trim_end_matches('/'), filename);
+        let push_args: Vec<String> = device_prefix(&device.serial_number)
+            .into_iter()
+            .chain([
+                "push".to_string(),
+                tmp_path.to_string_lossy().to_string(),
+                destination,
+            ])
+            .collect();
+
+        let result = self.runner.run(&executable.path, &push_args).await;
+        let _ = std::fs::remove_file(&tmp_path);
+        result?;
+
+        emit_progress(app, "Ready", 3, 3);
+        finish_progress(app);
+        notify(app, "success", &format!("Uploaded {filename}"));
+
+        Ok(())
+    }
+}
+
+fn sanitize(name: &str) -> String {
+    name.replace(['/', '\\', ':', ' '], "_")
+}
+
+fn guess_mime(name: &str) -> String {
+    let lower: String = name.to_lowercase();
+
+    if lower.ends_with(".apk") {
+        "application/vnd.android.package-archive"
+    } else if lower.ends_with(".png") {
+        "image/png"
+    } else if lower.ends_with(".jpg") || lower.ends_with(".jpeg") {
+        "image/jpeg"
+    } else if lower.ends_with(".txt") {
+        "text/plain"
+    } else if lower.ends_with(".json") {
+        "application/json"
+    } else if lower.ends_with(".pdf") {
+        "application/pdf"
+    } else if lower.ends_with(".mp3") {
+        "audio/mpeg"
+    } else if lower.ends_with(".mp4") {
+        "video/mp4"
+    } else {
+        "application/octet-stream"
+    }
+    .to_string()
+}
+
+fn notify(app: &tauri::AppHandle, level: &str, message: &str) {
+    let _ = app.emit(
+        "files://notify",
+        FileNotify {
+            level: level.to_string(),
+            message: message.to_string(),
+        },
+    );
+}
+
+fn emit_progress(app: &tauri::AppHandle, phase: &str, current: u32, total: u32) {
+    let _ = app.emit(
+        "files://progress",
+        FileProgress {
+            phase: phase.to_string(),
+            current,
+            total,
+            done: false,
+        },
+    );
+}
+
+fn finish_progress(app: &tauri::AppHandle) {
+    let _ = app.emit(
+        "files://progress",
+        FileProgress {
+            phase: "Ready".to_string(),
+            current: 1,
+            total: 1,
+            done: true,
+        },
+    );
+}

@@ -1,1 +1,350 @@
-pub struct AppListParser;
+use std::collections::{HashMap, HashSet};
+
+/// Lightweight metadata extracted from `dumpsys package` output for a single package.
+#[derive(Debug, Clone, Default)]
+pub struct PackageMeta {
+    pub version_name: String,
+    pub version_code: String,
+    pub installed_at: Option<u64>,
+    pub label: String,
+}
+
+/// Parse `pm list packages -f` lines of the form `package:<apk_path>=<package>`.
+pub fn parse_package_entries(output: &str) -> Vec<(String, String)> {
+    let mut entries: Vec<(String, String)> = Vec::new();
+
+    for line in output.lines() {
+        let trimmed: &str = line.trim();
+
+        if !trimmed.starts_with("package:") {
+            continue;
+        }
+
+        let rest: &str = &trimmed["package:".len()..];
+
+        if let Some(eq) = rest.rfind('=') {
+            let path: String = rest[..eq].to_string();
+            let package: String = rest[eq + 1..].to_string();
+
+            if !package.is_empty() {
+                entries.push((package, path));
+            }
+        }
+    }
+
+    entries
+}
+
+/// Parse `pm list packages --show-label` output.
+///
+/// Each line is `package:<name> label:<label>` (or tab-separated on some Android
+/// versions). The separator between the package token and the `label:` token can
+/// be one or more whitespace characters (space, tab, etc.), so we scan for the
+/// last occurrence of `label:` that is preceded by whitespace rather than doing a
+/// simple `find(" label:")`.
+pub fn parse_show_label(output: &str) -> std::collections::HashMap<String, String> {
+    let mut map: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for line in output.lines() {
+        let trimmed: &str = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("package:") {
+            if let Some((pkg, label)) = split_show_label(rest) {
+                if !pkg.is_empty() && !label.is_empty() {
+                    map.insert(pkg.to_string(), label.to_string());
+                }
+            }
+        }
+    }
+    map
+}
+
+/// Split the `<package_name><whitespace>label:<label>` portion of a
+/// `pm list packages --show-label` line into `(package_name, label)`.
+///
+/// This is tolerant of any combination of spaces and tabs between the package
+/// name and the `label:` token, which varies across Android versions.
+fn split_show_label(rest: &str) -> Option<(&str, &str)> {
+    // Find every occurrence of "label:" and accept the first one that is
+    // immediately preceded by a whitespace character (or is at the start).
+    let needle = "label:";
+    let mut search_from = 0usize;
+    while let Some(pos) = rest[search_from..].find(needle) {
+        let abs_pos = search_from + pos;
+        let preceded_by_ws = abs_pos == 0
+            || rest.as_bytes().get(abs_pos - 1).map_or(false, |b| b.is_ascii_whitespace());
+        if preceded_by_ws {
+            let pkg = rest[..abs_pos].trim();
+            let label = rest[abs_pos + needle.len()..].trim();
+            return Some((pkg, label));
+        }
+        search_from = abs_pos + needle.len();
+    }
+    None
+}
+
+/// Parse a plain `pm list packages` variant where each line is `package:<name>`.
+pub fn parse_package_names(output: &str) -> HashSet<String> {
+    let mut names: HashSet<String> = HashSet::new();
+
+    for line in output.lines() {
+        let trimmed: &str = line.trim();
+
+        if let Some(name) = trimmed.strip_prefix("package:") {
+            let name: &str = name.trim();
+            if !name.is_empty() {
+                names.insert(name.to_string());
+            }
+        }
+    }
+
+    names
+}
+
+/// Parse `pm path <pkg>` output of the form `package:<apk_path>`.
+pub fn parse_pm_path(output: &str) -> Option<String> {
+    for line in output.lines() {
+        let trimmed: &str = line.trim();
+
+        if let Some(rest) = trimmed.strip_prefix("package:") {
+            let path: &str = rest.trim();
+            if !path.is_empty() {
+                return Some(path.to_string());
+            }
+        }
+    }
+
+    None
+}
+
+/// Parse a full `dumpsys package` dump into per-package metadata.
+///
+/// Each package block begins with `Package [<pkg>] (...):`. Version, version code
+/// and first install time are captured for the most recent occurrence of each key.
+pub fn parse_dumpsys_packages(output: &str) -> HashMap<String, PackageMeta> {
+    let mut map: HashMap<String, PackageMeta> = HashMap::new();
+    let mut current: Option<String> = None;
+
+    for line in output.lines() {
+        let trimmed: &str = line.trim();
+
+        if let Some(package) = extract_package_header(trimmed) {
+            current = Some(package);
+            continue;
+        }
+
+        let Some(package) = current.clone() else {
+            continue;
+        };
+
+        if let Some(value) = trimmed.strip_prefix("versionName=") {
+            entry(&mut map, &package).version_name = value.trim().to_string();
+        } else if let Some(value) = trimmed.strip_prefix("versionCode=") {
+            let digits: String = value.chars().take_while(|c| c.is_ascii_digit()).collect();
+            entry(&mut map, &package).version_code = digits;
+        } else if let Some(value) = trimmed.strip_prefix("firstInstallTime=") {
+            entry(&mut map, &package).installed_at = parse_timestamp(value);
+        } else if trimmed.contains("applicationInfo=") {
+            if let Some(pos) = trimmed.find("label=") {
+                let after: &str = &trimmed[pos + 6..];
+                let value: &str = after.split(',').next().unwrap_or("").trim();
+                if !value.is_empty() {
+                    entry(&mut map, &package).label = value.to_string();
+                }
+            }
+        }
+    }
+
+    map
+}
+
+/// Parse `enabled=` from a single package `dumpsys` dump.
+///
+/// The first occurrence reflects the package's own state. Android reports this as
+/// `enabled=1` (enabled), `enabled=2`/`enabled=0` (disabled) or as a boolean string.
+pub fn parse_enabled(output: &str) -> bool {
+    for line in output.lines() {
+        if let Some(pos) = line.find("enabled=") {
+            let after: &str = &line[pos + "enabled=".len()..];
+            let token: &str = after
+                .split(|c: char| c.is_whitespace() || c == ',' || c == ';')
+                .next()
+                .unwrap_or("")
+                .trim();
+
+            return matches!(token, "1" | "true" | "3");
+        }
+    }
+
+    true
+}
+
+fn entry<'a>(map: &'a mut HashMap<String, PackageMeta>, package: &str) -> &'a mut PackageMeta {
+    map.entry(package.to_string()).or_default()
+}
+
+fn extract_package_header(line: &str) -> Option<String> {
+    let start: usize = line.find("Package [")?;
+    let after: &str = &line[start + "Package [".len()..];
+    let end: usize = after.find(']')?;
+    let package: &str = after[..end].trim();
+
+    if package.is_empty() {
+        None
+    } else {
+        Some(package.to_string())
+    }
+}
+
+/// Parse a `firstInstallTime` value from `dumpsys package`.
+///
+/// Android versions differ in their output format:
+/// - API 29 (and some others): date string like `2024-01-15 10:30:00`
+/// - API 30+: epoch milliseconds like `1705318200000`
+///
+/// This function handles both.
+fn parse_timestamp(value: &str) -> Option<u64> {
+    let trimmed: &str = value.trim();
+
+    // Try epoch millis first: all-ascii-digit string
+    if trimmed.chars().all(|c| c.is_ascii_digit()) {
+        return trimmed.parse::<u64>().ok();
+    }
+
+    // Try date format: YYYY-MM-DD HH:MM:SS (or YYYY-MM-DD)
+    let parts: Vec<&str> = trimmed.split(|c: char| c == '-' || c == ' ' || c == ':').collect();
+    if parts.len() >= 3 {
+        let y: i64 = parts[0].parse().ok()?;
+        let m: i64 = parts[1].parse().ok()?;
+        let d: i64 = parts[2].parse().ok()?;
+        let hh: i64 = parts.get(3).and_then(|s| s.parse().ok()).unwrap_or(0);
+        let mm: i64 = parts.get(4).and_then(|s| s.parse().ok()).unwrap_or(0);
+        let ss: i64 = parts.get(5).and_then(|s| s.parse().ok()).unwrap_or(0);
+
+        let days: i64 = days_from_civil(y, m, d);
+        let secs: i64 = days * 86400 + hh * 3600 + mm * 60 + ss;
+        Some((secs as u64) * 1000)
+    } else {
+        None
+    }
+}
+
+/// Convert a civil date (proleptic Gregorian) to days since epoch (1970-01-01 = 0).
+///
+/// Based on Howard Hinnant's algorithm.
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = y - if m <= 2 { 1 } else { 0 };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146097 + doe - 719468
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_timestamp_handles_epoch_millis() {
+        assert_eq!(parse_timestamp("1690000000000"), Some(1_690_000_000_000));
+    }
+
+    #[test]
+    fn parse_timestamp_handles_date_format() {
+        // 2024-01-15 10:30:00 UTC = 1705314600000 ms
+        assert_eq!(parse_timestamp("2024-01-15 10:30:00"), Some(1_705_314_600_000));
+    }
+
+    #[test]
+    fn parse_timestamp_handles_date_only() {
+        // 2024-06-15 00:00:00 UTC
+        let ts = parse_timestamp("2024-06-15").unwrap();
+        assert!(ts > 1_700_000_000_000);
+    }
+
+    #[test]
+    fn parse_timestamp_returns_none_for_garbage() {
+        assert_eq!(parse_timestamp("not-a-date"), None);
+    }
+
+    #[test]
+    fn parse_package_entries_splits_path_and_name() {
+        let output: &str = "package:/data/app/com.example-1/base.apk=com.example\npackage:/system/priv-app/com.android/foo.apk=com.android.foo\n";
+
+        let entries: Vec<(String, String)> = parse_package_entries(output);
+
+        assert_eq!(
+            entries,
+            vec![
+                (
+                    "com.example".to_string(),
+                    "/data/app/com.example-1/base.apk".to_string()
+                ),
+                (
+                    "com.android.foo".to_string(),
+                    "/system/priv-app/com.android/foo.apk".to_string()
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn parse_dumpsys_packages_reads_versions_and_install_time() {
+        let output: &str = "  Package [com.example] (abc):\n    versionName=1.2.3\n    versionCode=42\n    firstInstallTime=1690000000000\n    applicationInfo=ApplicationInfo{abc123 com.example, label=My App, icon=0x7f}\n";
+
+        let map: HashMap<String, PackageMeta> = parse_dumpsys_packages(output);
+        let meta: &PackageMeta = map.get("com.example").expect("package should be present");
+
+        assert_eq!(meta.version_name, "1.2.3");
+        assert_eq!(meta.version_code, "42");
+        assert_eq!(meta.installed_at, Some(1_690_000_000_000));
+        assert_eq!(meta.label, "My App");
+    }
+
+    #[test]
+    fn parse_enabled_reads_package_level_state() {
+        let output: &str = "  Package [com.example] (abc):\n    enabled=false\n";
+
+        assert!(!parse_enabled(output));
+    }
+
+    #[test]
+    fn parse_enabled_reads_integer_state() {
+        assert!(parse_enabled("    User 0: installed=true enabled=1 instant=false"));
+        assert!(!parse_enabled("    User 0: installed=true enabled=2 instant=false"));
+        assert!(parse_enabled("    enabled=true\n"));
+        assert!(!parse_enabled("    enabled=0\n"));
+    }
+
+    #[test]
+    fn parse_show_label_handles_space_separator() {
+        let output = "package:com.amazon.mShop.android.shopping label:Amazon Shopping\npackage:com.example.app label:Example App\n";
+        let map = parse_show_label(output);
+        assert_eq!(map.get("com.amazon.mShop.android.shopping").map(|s| s.as_str()), Some("Amazon Shopping"));
+        assert_eq!(map.get("com.example.app").map(|s| s.as_str()), Some("Example App"));
+    }
+
+    #[test]
+    fn parse_show_label_handles_tab_separator() {
+        // Some Android versions use a tab between package name and label:
+        let output = "package:com.amazon.mShop.android.shopping\tlabel:Amazon Shopping\n";
+        let map = parse_show_label(output);
+        assert_eq!(map.get("com.amazon.mShop.android.shopping").map(|s| s.as_str()), Some("Amazon Shopping"));
+    }
+
+    #[test]
+    fn parse_show_label_skips_lines_without_label() {
+        // Android 10 output has no label: token at all
+        let output = "package:com.example.app\npackage:com.other.app\n";
+        let map = parse_show_label(output);
+        assert!(map.is_empty());
+    }
+
+    #[test]
+    fn parse_show_label_ignores_label_in_package_name() {
+        // A hypothetical package name containing "label:" should not be misidentified
+        // because it is NOT preceded by whitespace.
+        let output = "package:com.some.label:weird label:Real Label\n";
+        let map = parse_show_label(output);
+        assert_eq!(map.get("com.some.label:weird").map(|s| s.as_str()), Some("Real Label"));
+    }
+}

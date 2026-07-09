@@ -8,7 +8,14 @@ use crate::adb::types::{
     AdbConnectionStatus, AdbDevice, AdbDeviceState, AdbExecutable, AdbSettings, AdbState,
     AdbVersion,
 };
+use crate::apps::actions::AppActionRunner;
+use crate::apps::list::AppListReader;
+use crate::apps::types::{AppFilter, AppSort, InstalledApp};
 use crate::errors::AppError;
+use crate::files::actions::{detect_root, FileActionRunner};
+use crate::files::browser::{is_allowed, roots, FileBrowser};
+use crate::files::transfer::FileTransfer;
+use crate::files::types::{FileContent, FileEntry, FileManagerState};
 use crate::utils::command_runner::{CommandOutput, CommandRunner};
 use crate::utils::retry::RetryPolicy;
 
@@ -20,7 +27,7 @@ pub struct AdbClient {
 impl AdbClient {
     pub fn new() -> Self {
         Self {
-            runner: CommandRunner::new(Duration::from_secs(10)),
+            runner: CommandRunner::new(Duration::from_secs(60)),
             retry_policy: RetryPolicy::new(2, Duration::from_millis(250)),
         }
     }
@@ -147,6 +154,190 @@ impl AdbClient {
                     .to_string()
             }
         }
+    }
+
+    async fn resolve_target(&self, app: &AppHandle) -> Result<(AdbExecutable, AdbDevice), AppError> {
+        let adb_state: AdbState = self.state(app).await?;
+
+        if adb_state.status != AdbConnectionStatus::Connected {
+            return Err(AppError::Parse {
+                message: "No connected Android device is available for this operation.".to_string(),
+                command_output: String::new(),
+            });
+        }
+
+        let executable: AdbExecutable = adb_state.executable.ok_or_else(|| AppError::Parse {
+            message: "ADB executable was missing from the connected state.".to_string(),
+            command_output: String::new(),
+        })?;
+        let device: AdbDevice = adb_state.selected_device.ok_or_else(|| AppError::Parse {
+            message: "Connected ADB state did not include an active device.".to_string(),
+            command_output: String::new(),
+        })?;
+
+        Ok((executable, device))
+    }
+
+    pub async fn list_installed_apps(
+        &self,
+        app: &AppHandle,
+        filter: AppFilter,
+        sort: AppSort,
+    ) -> Result<Vec<InstalledApp>, AppError> {
+        let (executable, device) = self.resolve_target(app).await?;
+        let reader: AppListReader = AppListReader::new(self.command_runner());
+
+        reader.read(app, &executable, &device, &filter, &sort).await
+    }
+
+    pub async fn get_installed_app(
+        &self,
+        app: &AppHandle,
+        package: String,
+    ) -> Result<InstalledApp, AppError> {
+        let (executable, device) = self.resolve_target(app).await?;
+        let reader: AppListReader = AppListReader::new(self.command_runner());
+
+        reader.read_detail(app, &executable, &device, &package).await
+    }
+
+    pub async fn set_app_enabled(
+        &self,
+        app: &AppHandle,
+        package: String,
+        enabled: bool,
+    ) -> Result<(), AppError> {
+        let (executable, device) = self.resolve_target(app).await?;
+        let runner: AppActionRunner = AppActionRunner::new(self.command_runner());
+
+        runner.set_enabled(app, &executable, &device, &package, enabled).await
+    }
+
+    pub async fn force_stop_app(&self, app: &AppHandle, package: String) -> Result<(), AppError> {
+        let (executable, device) = self.resolve_target(app).await?;
+        let runner: AppActionRunner = AppActionRunner::new(self.command_runner());
+
+        runner.force_stop(app, &executable, &device, &package).await
+    }
+
+    pub async fn clear_app_cache(&self, app: &AppHandle, package: String) -> Result<(), AppError> {
+        let (executable, device) = self.resolve_target(app).await?;
+        let runner: AppActionRunner = AppActionRunner::new(self.command_runner());
+
+        runner.clear_cache(app, &executable, &device, &package).await
+    }
+
+    pub async fn uninstall_app(&self, app: &AppHandle, package: String) -> Result<(), AppError> {
+        let (executable, device) = self.resolve_target(app).await?;
+        let runner: AppActionRunner = AppActionRunner::new(self.command_runner());
+
+        runner.uninstall(app, &executable, &device, &package).await
+    }
+
+    pub async fn reinstall_app(&self, app: &AppHandle, package: String) -> Result<(), AppError> {
+        let (executable, device) = self.resolve_target(app).await?;
+        let runner: AppActionRunner = AppActionRunner::new(self.command_runner());
+
+        runner.reinstall(app, &executable, &device, &package).await
+    }
+
+    pub async fn file_manager_state(&self, app: &AppHandle) -> Result<FileManagerState, AppError> {
+        let (executable, device) = self.resolve_target(app).await?;
+        let root_available: bool =
+            detect_root(self.command_runner(), &executable, &device).await;
+
+        Ok(FileManagerState {
+            root_available,
+            roots: roots(root_available),
+        })
+    }
+
+    pub async fn list_directory(&self, app: &AppHandle, path: String) -> Result<Vec<FileEntry>, AppError> {
+        let (executable, device) = self.resolve_target(app).await?;
+        let root_available: bool =
+            detect_root(self.command_runner(), &executable, &device).await;
+
+        if !is_allowed(&path, root_available) {
+            return Err(AppError::Parse {
+                message: "This location is not accessible without root access.".to_string(),
+                command_output: String::new(),
+            });
+        }
+
+        let browser: FileBrowser = FileBrowser::new(self.command_runner());
+        browser.list_directory(&executable, &device, &path).await
+    }
+
+    pub async fn create_directory(&self, app: &AppHandle, path: String) -> Result<(), AppError> {
+        let (executable, device) = self.resolve_target(app).await?;
+        let root_available: bool =
+            detect_root(self.command_runner(), &executable, &device).await;
+
+        if !is_allowed(&path, root_available) {
+            return Err(AppError::Parse {
+                message: "Cannot create directories outside accessible storage without root access.".to_string(),
+                command_output: String::new(),
+            });
+        }
+
+        let runner: FileActionRunner = FileActionRunner::new(self.command_runner());
+        runner.create_directory(app, &executable, &device, &path).await
+    }
+
+    pub async fn delete_path(&self, app: &AppHandle, path: String) -> Result<(), AppError> {
+        let (executable, device) = self.resolve_target(app).await?;
+        let root_available: bool =
+            detect_root(self.command_runner(), &executable, &device).await;
+
+        if !is_allowed(&path, root_available) {
+            return Err(AppError::Parse {
+                message: "Cannot delete outside accessible storage without root access.".to_string(),
+                command_output: String::new(),
+            });
+        }
+
+        let runner: FileActionRunner = FileActionRunner::new(self.command_runner());
+        runner.delete_path(app, &executable, &device, &path).await
+    }
+
+    pub async fn upload_file(
+        &self,
+        app: &AppHandle,
+        device_dir: String,
+        filename: String,
+        data_base64: String,
+    ) -> Result<(), AppError> {
+        let (executable, device) = self.resolve_target(app).await?;
+        let root_available: bool =
+            detect_root(self.command_runner(), &executable, &device).await;
+
+        if !is_allowed(&device_dir, root_available) {
+            return Err(AppError::Parse {
+                message: "Cannot upload outside accessible storage without root access.".to_string(),
+                command_output: String::new(),
+            });
+        }
+
+        let transfer: FileTransfer = FileTransfer::new(self.command_runner());
+        transfer
+            .upload_file(app, &executable, &device, &device_dir, &filename, &data_base64)
+            .await
+    }
+
+    pub async fn download_file(&self, app: &AppHandle, device_path: String) -> Result<FileContent, AppError> {
+        let (executable, device) = self.resolve_target(app).await?;
+        let root_available: bool =
+            detect_root(self.command_runner(), &executable, &device).await;
+
+        if !is_allowed(&device_path, root_available) {
+            return Err(AppError::Parse {
+                message: "Cannot download outside accessible storage without root access.".to_string(),
+                command_output: String::new(),
+            });
+        }
+
+        let transfer: FileTransfer = FileTransfer::new(self.command_runner());
+        transfer.download_file(app, &executable, &device, &device_path).await
     }
 }
 

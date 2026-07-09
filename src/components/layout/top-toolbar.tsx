@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import { Moon, PlugZap, RefreshCw, RotateCcw, Sun, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { NotificationBell } from "@/components/common/notification-bell";
 import { useAdbStore } from "@/stores/adb-store";
 import { useUiStore } from "@/stores/ui-store";
 import type { AdbConnectionStatus, AdbState } from "@/types/adb";
@@ -101,6 +102,7 @@ export function TopToolbar(): ReactElement {
         <Button asChild={false} aria-label="Refresh ADB state" disabled={isLoading} onClick={() => void refresh()} size="icon" type="button" variant="outline">
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
         </Button>
+        <NotificationBell />
         <Button asChild={false} aria-label="Toggle theme" onClick={toggleTheme} size="icon" type="button" variant="outline">
           {theme === "dark" ? (
             <Sun className="h-4 w-4" aria-hidden="true" />

@@ -14,8 +14,10 @@ export function DashboardPage(): ReactElement {
   const load: () => Promise<void> = useDashboardStore((state) => state.load);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (status !== "ready") {
+      void load();
+    }
+  }, [load, status]);
 
   if (status === "loading" || status === "idle") {
     return <LoadingView label="Loading dashboard summary..." />;

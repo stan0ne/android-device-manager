@@ -1,0 +1,150 @@
+import { useCallback, type ReactElement } from "react";
+import { Check, Package } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/utils/cn";
+import { prettyPackageName } from "@/utils/formatting";
+import type { InstalledApp } from "@/types/apps";
+
+type AppTableProps = {
+  apps: InstalledApp[];
+  selectedPackages: ReadonlySet<string>;
+  onSelect: (packageName: string) => void;
+  onSelectionChange: (selected: Set<string>) => void;
+};
+
+export function AppTable(props: AppTableProps): ReactElement {
+  const allSelected: boolean = props.apps.length > 0 && props.apps.every((a) => props.selectedPackages.has(a.packageName));
+
+  const toggleAll = useCallback(() => {
+    if (allSelected) {
+      props.onSelectionChange(new Set());
+    } else {
+      props.onSelectionChange(new Set(props.apps.map((a) => a.packageName)));
+    }
+  }, [allSelected, props.apps, props.onSelectionChange]);
+
+  const toggleOne = useCallback(
+    (packageName: string) => {
+      const next = new Set(props.selectedPackages);
+      if (next.has(packageName)) {
+        next.delete(packageName);
+      } else {
+        next.add(packageName);
+      }
+      props.onSelectionChange(next);
+    },
+    [props.selectedPackages, props.onSelectionChange],
+  );
+
+  if (props.apps.length === 0) {
+    return (
+      <div className="flex min-h-40 items-center justify-center text-sm text-muted-foreground">
+        No applications match the current filters.
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-full rounded-md border border-border">
+      <table className="w-full table-fixed border-collapse text-sm">
+        <colgroup>
+          <col className="w-[40px]" />
+          <col className="w-auto" />
+          <col className="w-[80px]" />
+          <col className="w-[90px]" />
+        </colgroup>
+        <thead className="sticky top-0 z-10 bg-card">
+          <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+            <th className="w-[40px] px-2 py-2">
+              <button
+                aria-label={allSelected ? "Deselect all" : "Select all"}
+                className={cn(
+                  "flex h-4 w-4 items-center justify-center rounded border transition-colors",
+                  allSelected ? "bg-primary border-primary text-primary-foreground" : "border-border hover:bg-muted",
+                )}
+                onClick={toggleAll}
+                type="button"
+              >
+                {allSelected && <Check className="h-3 w-3" aria-hidden="true" />}
+              </button>
+            </th>
+            <th className="px-3 py-2 font-medium">Application</th>
+            <th className="px-3 py-2 font-medium">Type</th>
+            <th className="px-3 py-2 font-medium">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {props.apps.map((app) => {
+            const checked: boolean = props.selectedPackages.has(app.packageName);
+            return (
+              <tr
+                className={cn(
+                  "border-b border-border/60 transition-colors hover:bg-muted/60",
+                  checked && "bg-muted/40",
+                )}
+                key={app.packageName}
+              >
+                <td className="w-[40px] px-2 py-2">
+                  <button
+                    aria-label={`Select ${app.appName !== app.packageName ? app.appName : prettyPackageName(app.packageName)}`}
+                    className={cn(
+                      "flex h-4 w-4 items-center justify-center rounded border transition-colors",
+                      checked ? "bg-primary border-primary text-primary-foreground" : "border-border hover:bg-muted",
+                    )}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleOne(app.packageName);
+                    }}
+                    type="button"
+                  >
+                    {checked && <Check className="h-3 w-3" aria-hidden="true" />}
+                  </button>
+                </td>
+                <td
+                  className="cursor-pointer px-3 py-2"
+                  onClick={() => props.onSelect(app.packageName)}
+                >
+                  <div className="flex items-center gap-3">
+                    <AppIcon app={app} />
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{app.appName !== app.packageName ? app.appName : prettyPackageName(app.packageName)}</p>
+                      <p className="truncate text-xs text-muted-foreground">{app.packageName}</p>
+                    </div>
+                  </div>
+                </td>
+                <td className="px-3 py-2">
+                  <Badge tone={app.appType === "system" ? "neutral" : "success"}>
+                    {app.appType === "system" ? "System" : "User"}
+                  </Badge>
+                </td>
+                <td className="px-3 py-2">
+                  <Badge tone={app.enabled ? "success" : "warning"}>
+                    {app.enabled ? "Enabled" : "Disabled"}
+                  </Badge>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function AppIcon(props: { app: InstalledApp }): ReactElement {
+  if (props.app.icon !== null && props.app.icon.length > 0) {
+    return (
+      <img
+        alt=""
+        className="h-8 w-8 shrink-0 rounded"
+        src={`data:image/png;base64,${props.app.icon}`}
+      />
+    );
+  }
+
+  return (
+    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground">
+      <Package className="h-4 w-4" aria-hidden="true" />
+    </div>
+  );
+}

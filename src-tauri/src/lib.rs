@@ -17,7 +17,20 @@ pub fn run() {
             commands::set_custom_adb_path,
             commands::clear_custom_adb_path,
             commands::get_dashboard_state,
-            commands::get_device_info_state
+            commands::get_device_info_state,
+            commands::list_installed_apps,
+            commands::get_installed_app,
+            commands::set_app_enabled,
+            commands::force_stop_app,
+            commands::clear_app_cache,
+            commands::uninstall_app,
+            commands::reinstall_app,
+            commands::file_manager_state,
+            commands::list_directory,
+            commands::create_directory,
+            commands::delete_path,
+            commands::upload_file,
+            commands::download_file
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Android Device Manager Professional");

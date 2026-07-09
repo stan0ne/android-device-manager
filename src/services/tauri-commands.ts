@@ -1,8 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { AdbSettings, AdbState } from "@/types/adb";
 import type { DashboardState } from "@/types/dashboard";
 import type { DeviceInfoState } from "@/types/device-info";
 import type { AppError } from "@/types/errors";
+import type { AppFilter, AppNotify, AppProgress, AppSort, AppAction, InstalledApp, AppLabelUpdate } from "@/types/apps";
+import type { FileContent, FileManagerState, FileNotify, FileProgress, FileEntry } from "@/types/files";
 
 export async function invokeCommand<TResult>(commandName: string, args: Record<string, unknown>): Promise<TResult> {
   try {
@@ -79,4 +82,76 @@ export async function getDashboardState(): Promise<DashboardState> {
 
 export async function getDeviceInfoState(): Promise<DeviceInfoState> {
   return invokeCommand<DeviceInfoState>("get_device_info_state", {});
+}
+
+export async function listInstalledApps(filter: AppFilter, sort: AppSort): Promise<InstalledApp[]> {
+  return invokeCommand<InstalledApp[]>("list_installed_apps", { filter, sort });
+}
+
+export async function getInstalledApp(packageName: string): Promise<InstalledApp> {
+  return invokeCommand<InstalledApp>("get_installed_app", { package: packageName });
+}
+
+export async function setAppEnabled(packageName: string, enabled: boolean): Promise<void> {
+  return invokeCommand<void>("set_app_enabled", { package: packageName, enabled });
+}
+
+export async function forceStopApp(packageName: string): Promise<void> {
+  return invokeCommand<void>("force_stop_app", { package: packageName });
+}
+
+export async function clearAppCache(packageName: string): Promise<void> {
+  return invokeCommand<void>("clear_app_cache", { package: packageName });
+}
+
+export async function uninstallApp(packageName: string): Promise<void> {
+  return invokeCommand<void>("uninstall_app", { package: packageName });
+}
+
+export async function reinstallApp(packageName: string): Promise<void> {
+  return invokeCommand<void>("reinstall_app", { package: packageName });
+}
+
+export function onAppProgress(callback: (event: AppProgress) => void): Promise<UnlistenFn> {
+  return listen<AppProgress>("apps-progress", (event) => callback(event.payload));
+}
+
+export function onAppNotify(callback: (event: AppNotify) => void): Promise<UnlistenFn> {
+  return listen<AppNotify>("apps://notify", (event) => callback(event.payload));
+}
+
+export function onAppLabels(callback: (event: AppLabelUpdate) => void): Promise<UnlistenFn> {
+  return listen<AppLabelUpdate>("apps-labels", (event) => callback(event.payload));
+}
+
+export async function getFileManagerState(): Promise<FileManagerState> {
+  return invokeCommand<FileManagerState>("file_manager_state", {});
+}
+
+export async function listDirectory(path: string): Promise<FileEntry[]> {
+  return invokeCommand<FileEntry[]>("list_directory", { path });
+}
+
+export async function createDirectory(path: string): Promise<void> {
+  return invokeCommand<void>("create_directory", { path });
+}
+
+export async function deletePath(path: string): Promise<void> {
+  return invokeCommand<void>("delete_path", { path });
+}
+
+export async function uploadFile(deviceDir: string, filename: string, dataBase64: string): Promise<void> {
+  return invokeCommand<void>("upload_file", { deviceDir, filename, dataBase64 });
+}
+
+export async function downloadFile(devicePath: string): Promise<FileContent> {
+  return invokeCommand<FileContent>("download_file", { devicePath });
+}
+
+export function onFileProgress(callback: (event: FileProgress) => void): Promise<UnlistenFn> {
+  return listen<FileProgress>("files://progress", (event) => callback(event.payload));
+}
+
+export function onFileNotify(callback: (event: FileNotify) => void): Promise<UnlistenFn> {
+  return listen<FileNotify>("files://notify", (event) => callback(event.payload));
 }
