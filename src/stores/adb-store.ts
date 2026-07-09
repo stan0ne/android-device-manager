@@ -1,0 +1,117 @@
+import { create } from "zustand";
+import {
+  clearCustomAdbPath,
+  getAdbSettings,
+  reconnectDevice,
+  refreshAdbState,
+  setCustomAdbPath,
+} from "@/services/tauri-commands";
+import type { AdbSettings, AdbState } from "@/types/adb";
+import type { AppError } from "@/types/errors";
+
+type AdbStoreStatus = "idle" | "loading" | "ready" | "error";
+
+type AdbStore = {
+  status: AdbStoreStatus;
+  settings: AdbSettings | null;
+  state: AdbState | null;
+  error: AppError | null;
+  load: () => Promise<void>;
+  refresh: () => Promise<void>;
+  reconnect: () => Promise<void>;
+  setCustomPath: (path: string) => Promise<void>;
+  clearCustomPath: () => Promise<void>;
+};
+
+function asAppError(error: unknown): AppError {
+  if (typeof error === "object" && error !== null && "code" in error) {
+    const payload = error as { code: unknown; message?: unknown };
+
+    return {
+      code: typeof payload.code === "string" ? payload.code : "adb_store_error",
+      message: typeof payload.message === "string" ? payload.message : "ADB operation failed.",
+      details: error,
+    };
+  }
+
+  if (typeof error === "object" && error !== null && "message" in error) {
+    const message: unknown = (error as { message: unknown }).message;
+
+    return {
+      code: "adb_store_error",
+      message: typeof message === "string" ? message : "ADB operation failed.",
+      details: error,
+    };
+  }
+
+  return {
+    code: "adb_store_error",
+    message: "ADB operation failed.",
+    details: error,
+  };
+}
+
+export const useAdbStore = create<AdbStore>((set) => ({
+  status: "idle",
+  settings: null,
+  state: null,
+  error: null,
+  load: async () => {
+    set({ status: "loading", error: null });
+
+    try {
+      const settings: AdbSettings = await getAdbSettings();
+      const state: AdbState = await refreshAdbState();
+
+      set({ settings, state, status: "ready", error: null });
+    } catch (error: unknown) {
+      set({ status: "error", error: asAppError(error) });
+    }
+  },
+  refresh: async () => {
+    set({ status: "loading", error: null });
+
+    try {
+      const state: AdbState = await refreshAdbState();
+
+      set({ state, status: "ready", error: null });
+    } catch (error: unknown) {
+      set({ status: "error", error: asAppError(error) });
+    }
+  },
+  reconnect: async () => {
+    set({ status: "loading", error: null });
+
+    try {
+      const state: AdbState = await reconnectDevice();
+
+      set({ state, status: "ready", error: null });
+    } catch (error: unknown) {
+      set({ status: "error", error: asAppError(error) });
+    }
+  },
+  setCustomPath: async (path: string) => {
+    set({ status: "loading", error: null });
+
+    try {
+      const state: AdbState = await setCustomAdbPath(path);
+      const settings: AdbSettings = await getAdbSettings();
+
+      set({ settings, state, status: "ready", error: null });
+    } catch (error: unknown) {
+      set({ status: "error", error: asAppError(error) });
+    }
+  },
+  clearCustomPath: async () => {
+    set({ status: "loading", error: null });
+
+    try {
+      const state: AdbState = await clearCustomAdbPath();
+      const settings: AdbSettings = await getAdbSettings();
+
+      set({ settings, state, status: "ready", error: null });
+    } catch (error: unknown) {
+      set({ status: "error", error: asAppError(error) });
+    }
+  },
+}));

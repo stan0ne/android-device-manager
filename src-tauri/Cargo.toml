@@ -1,0 +1,21 @@
+[package]
+name = "android-app-wiz"
+version = "0.1.0"
+description = "Android Device Manager Professional"
+authors = ["Android App Wiz Contributors"]
+edition = "2021"
+
+[lib]
+name = "android_app_wiz_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+tokio = { version = "1", features = ["macros", "process", "rt-multi-thread", "time"] }
+thiserror = "2"

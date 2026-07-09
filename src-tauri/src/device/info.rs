@@ -1,0 +1,499 @@
+use std::collections::HashMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::adb::client::AdbClient;
+use crate::adb::types::{AdbConnectionStatus, AdbDevice, AdbExecutable, AdbState};
+use crate::device::dashboard::{BootloaderStatus, RootStatus};
+use crate::errors::AppError;
+use crate::utils::command_runner::{CommandOutput, CommandRunner};
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GeneralInfo {
+    pub manufacturer: String,
+    pub brand: String,
+    pub model: String,
+    pub device: String,
+    pub codename: String,
+    pub board: String,
+    pub hardware: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AndroidInfo {
+    pub android_version: String,
+    pub api_level: String,
+    pub build_number: String,
+    pub build_fingerprint: String,
+    pub security_patch: String,
+    pub kernel_version: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CpuInfo {
+    pub architecture: String,
+    pub supported_abis: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RamInfo {
+    pub total_bytes: u64,
+    pub available_bytes: u64,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageInfo {
+    pub total_bytes: u64,
+    pub available_bytes: u64,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatteryInfo {
+    pub status: Option<String>,
+    pub level_percent: Option<u8>,
+    pub temperature_celsius: Option<f32>,
+    pub voltage_millivolts: Option<u32>,
+    pub health: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SecurityInfo {
+    pub selinux_status: String,
+    pub root_status: RootStatus,
+    pub bootloader_status: BootloaderStatus,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceInfo {
+    pub general: GeneralInfo,
+    pub android: AndroidInfo,
+    pub cpu: CpuInfo,
+    pub ram: Option<RamInfo>,
+    pub storage: Option<StorageInfo>,
+    pub battery: BatteryInfo,
+    pub security: SecurityInfo,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceInfoState {
+    pub adb_state: AdbState,
+    pub info: Option<DeviceInfo>,
+}
+
+pub struct DeviceInfoReader<'a> {
+    runner: &'a CommandRunner,
+}
+
+impl<'a> DeviceInfoReader<'a> {
+    pub fn new(runner: &'a CommandRunner) -> Self {
+        Self { runner }
+    }
+
+    pub async fn read(
+        &self,
+        executable: &AdbExecutable,
+        device: &AdbDevice,
+    ) -> Result<DeviceInfo, AppError> {
+        let props_output: String = self
+            .shell(executable, &device.serial_number, "getprop")
+            .await?;
+        let props: HashMap<String, String> = parse_getprop(&props_output);
+        let kernel_version: String = self
+            .shell(executable, &device.serial_number, "uname -r")
+            .await
+            .map(|output| output.trim().to_string())
+            .unwrap_or_else(|_| "Unknown".to_string());
+        let ram: Option<RamInfo> = self
+            .shell(executable, &device.serial_number, "cat /proc/meminfo")
+            .await
+            .ok()
+            .and_then(|output| parse_ram_info(&output));
+        let storage: Option<StorageInfo> = self
+            .shell(executable, &device.serial_number, "df -k /data")
+            .await
+            .ok()
+            .and_then(|output| parse_storage_info(&output));
+        let battery_output: String = self
+            .shell(executable, &device.serial_number, "dumpsys battery")
+            .await?;
+        let selinux_status: String = self
+            .shell(executable, &device.serial_number, "getenforce")
+            .await
+            .map(|output| output.trim().to_string())
+            .unwrap_or_else(|_| "Unknown".to_string());
+        let root_status: RootStatus = self.detect_root(executable, &device.serial_number).await?;
+
+        Ok(DeviceInfo {
+            general: GeneralInfo {
+                manufacturer: prop_or_unknown(&props, "ro.product.manufacturer"),
+                brand: prop_or_unknown(&props, "ro.product.brand"),
+                model: prop_or_unknown(&props, "ro.product.model"),
+                device: prop_or_unknown(&props, "ro.product.device"),
+                codename: prop_or_unknown(&props, "ro.build.version.codename"),
+                board: prop_or_unknown(&props, "ro.product.board"),
+                hardware: prop_or_unknown(&props, "ro.hardware"),
+            },
+            android: AndroidInfo {
+                android_version: prop_or_unknown(&props, "ro.build.version.release"),
+                api_level: prop_or_unknown(&props, "ro.build.version.sdk"),
+                build_number: prop_or_unknown(&props, "ro.build.display.id"),
+                build_fingerprint: prop_or_unknown(&props, "ro.build.fingerprint"),
+                security_patch: prop_or_unknown(&props, "ro.build.version.security_patch"),
+                kernel_version,
+            },
+            cpu: CpuInfo {
+                architecture: prop_or_unknown(&props, "ro.product.cpu.abi"),
+                supported_abis: parse_supported_abis(&props),
+            },
+            ram,
+            storage,
+            battery: parse_battery_info(&battery_output),
+            security: SecurityInfo {
+                selinux_status,
+                root_status,
+                bootloader_status: parse_bootloader_status(&props),
+            },
+        })
+    }
+
+    async fn detect_root(
+        &self,
+        executable: &AdbExecutable,
+        serial_number: &str,
+    ) -> Result<RootStatus, AppError> {
+        let args: Vec<String> = shell_args(serial_number, "su -c id -u");
+        let output: CommandOutput = self
+            .runner
+            .run_allow_failure(&executable.path, &args)
+            .await?;
+
+        if output.status_code == Some(0) && output.stdout.trim() == "0" {
+            return Ok(RootStatus::Available);
+        }
+
+        Ok(RootStatus::Unavailable)
+    }
+
+    async fn shell(
+        &self,
+        executable: &AdbExecutable,
+        serial_number: &str,
+        command: &str,
+    ) -> Result<String, AppError> {
+        let args: Vec<String> = shell_args(serial_number, command);
+        let output: CommandOutput = self.runner.run(&executable.path, &args).await?;
+
+        Ok(output.stdout)
+    }
+}
+
+impl AdbClient {
+    pub async fn device_info_state(
+        &self,
+        app: &tauri::AppHandle,
+    ) -> Result<DeviceInfoState, AppError> {
+        let adb_state: AdbState = self.state(app).await?;
+
+        if adb_state.status != AdbConnectionStatus::Connected {
+            return Ok(DeviceInfoState {
+                adb_state,
+                info: None,
+            });
+        }
+
+        let executable: AdbExecutable =
+            adb_state
+                .executable
+                .clone()
+                .ok_or_else(|| AppError::Parse {
+                    message: "ADB executable was missing from the connected state.".to_string(),
+                    command_output: String::new(),
+                })?;
+        let device: AdbDevice =
+            adb_state
+                .selected_device
+                .clone()
+                .ok_or_else(|| AppError::Parse {
+                    message: "Connected ADB state did not include an active device.".to_string(),
+                    command_output: String::new(),
+                })?;
+        let reader: DeviceInfoReader = DeviceInfoReader::new(self.command_runner());
+        let info: DeviceInfo = reader.read(&executable, &device).await?;
+
+        Ok(DeviceInfoState {
+            adb_state,
+            info: Some(info),
+        })
+    }
+}
+
+fn shell_args(serial_number: &str, command: &str) -> Vec<String> {
+    vec![
+        "-s".to_string(),
+        serial_number.to_string(),
+        "shell".to_string(),
+        command.to_string(),
+    ]
+}
+
+fn parse_getprop(output: &str) -> HashMap<String, String> {
+    output
+        .lines()
+        .filter_map(parse_getprop_line)
+        .collect::<HashMap<String, String>>()
+}
+
+fn parse_getprop_line(line: &str) -> Option<(String, String)> {
+    let trimmed_line: &str = line.trim();
+
+    if !trimmed_line.starts_with('[') {
+        return None;
+    }
+
+    let key_end: usize = trimmed_line.find("]: [")?;
+    let value_start: usize = key_end + 4;
+    let value_end: usize = trimmed_line.rfind(']')?;
+
+    if value_end < value_start {
+        return None;
+    }
+
+    Some((
+        trimmed_line[1..key_end].to_string(),
+        trimmed_line[value_start..value_end].to_string(),
+    ))
+}
+
+fn prop_or_unknown(props: &HashMap<String, String>, key: &str) -> String {
+    props
+        .get(key)
+        .filter(|value| !value.trim().is_empty())
+        .cloned()
+        .unwrap_or_else(|| "Unknown".to_string())
+}
+
+fn parse_supported_abis(props: &HashMap<String, String>) -> Vec<String> {
+    props
+        .get("ro.product.cpu.abilist")
+        .filter(|value| !value.trim().is_empty())
+        .map(|value| {
+            value
+                .split(',')
+                .map(str::trim)
+                .filter(|item| !item.is_empty())
+                .map(ToString::to_string)
+                .collect::<Vec<String>>()
+        })
+        .filter(|items| !items.is_empty())
+        .unwrap_or_else(|| vec![prop_or_unknown(props, "ro.product.cpu.abi")])
+}
+
+fn parse_bootloader_status(props: &HashMap<String, String>) -> BootloaderStatus {
+    if matches!(
+        props.get("ro.boot.flash.locked").map(String::as_str),
+        Some("1")
+    ) {
+        return BootloaderStatus::Locked;
+    }
+
+    if matches!(
+        props.get("ro.boot.flash.locked").map(String::as_str),
+        Some("0")
+    ) {
+        return BootloaderStatus::Unlocked;
+    }
+
+    match props.get("ro.boot.vbmeta.device_state").map(String::as_str) {
+        Some("locked") => BootloaderStatus::Locked,
+        Some("unlocked") => BootloaderStatus::Unlocked,
+        _ => BootloaderStatus::Unknown,
+    }
+}
+
+fn parse_storage_info(output: &str) -> Option<StorageInfo> {
+    output.lines().skip(1).find_map(parse_df_line)
+}
+
+fn parse_df_line(line: &str) -> Option<StorageInfo> {
+    let parts: Vec<&str> = line.split_whitespace().collect();
+
+    if parts.len() < 4 {
+        return None;
+    }
+
+    let total_kb: u64 = parts.get(1)?.parse::<u64>().ok()?;
+    let available_kb: u64 = parts.get(3)?.parse::<u64>().ok()?;
+
+    Some(StorageInfo {
+        total_bytes: total_kb.saturating_mul(1024),
+        available_bytes: available_kb.saturating_mul(1024),
+    })
+}
+
+fn parse_ram_info(output: &str) -> Option<RamInfo> {
+    let values: HashMap<String, u64> = output
+        .lines()
+        .filter_map(parse_meminfo_line)
+        .collect::<HashMap<String, u64>>();
+    let total_kb: u64 = *values.get("MemTotal")?;
+    let available_kb: u64 = *values
+        .get("MemAvailable")
+        .or_else(|| values.get("MemFree"))?;
+
+    Some(RamInfo {
+        total_bytes: total_kb.saturating_mul(1024),
+        available_bytes: available_kb.saturating_mul(1024),
+    })
+}
+
+fn parse_meminfo_line(line: &str) -> Option<(String, u64)> {
+    let mut parts = line.split_whitespace();
+    let key: String = parts.next()?.trim_end_matches(':').to_string();
+    let value: u64 = parts.next()?.parse::<u64>().ok()?;
+
+    Some((key, value))
+}
+
+fn parse_battery_info(output: &str) -> BatteryInfo {
+    let values: HashMap<String, String> = output
+        .lines()
+        .filter_map(parse_battery_line)
+        .collect::<HashMap<String, String>>();
+
+    BatteryInfo {
+        status: values
+            .get("status")
+            .and_then(|value| parse_battery_status(value)),
+        level_percent: values
+            .get("level")
+            .and_then(|value| value.parse::<u8>().ok()),
+        temperature_celsius: values
+            .get("temperature")
+            .and_then(|value| value.parse::<f32>().ok())
+            .map(|value| value / 10.0),
+        voltage_millivolts: values
+            .get("voltage")
+            .and_then(|value| value.parse::<u32>().ok()),
+        health: values
+            .get("health")
+            .and_then(|value| parse_battery_health(value)),
+    }
+}
+
+fn parse_battery_line(line: &str) -> Option<(String, String)> {
+    let (key, value) = line.trim().split_once(':')?;
+
+    Some((key.trim().to_string(), value.trim().to_string()))
+}
+
+fn parse_battery_status(value: &str) -> Option<String> {
+    match value {
+        "1" => Some("Unknown".to_string()),
+        "2" => Some("Charging".to_string()),
+        "3" => Some("Discharging".to_string()),
+        "4" => Some("Not charging".to_string()),
+        "5" => Some("Full".to_string()),
+        _ => None,
+    }
+}
+
+fn parse_battery_health(value: &str) -> Option<String> {
+    match value {
+        "1" => Some("Unknown".to_string()),
+        "2" => Some("Good".to_string()),
+        "3" => Some("Overheat".to_string()),
+        "4" => Some("Dead".to_string()),
+        "5" => Some("Over voltage".to_string()),
+        "6" => Some("Unspecified failure".to_string()),
+        "7" => Some("Cold".to_string()),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use crate::device::dashboard::BootloaderStatus;
+    use crate::device::info::{
+        parse_battery_info, parse_bootloader_status, parse_getprop, parse_ram_info,
+        parse_storage_info, parse_supported_abis,
+    };
+
+    #[test]
+    fn parse_supported_abis_reads_abilist() {
+        let props: HashMap<String, String> = HashMap::from([(
+            "ro.product.cpu.abilist".to_string(),
+            "arm64-v8a,armeabi-v7a".to_string(),
+        )]);
+
+        assert_eq!(
+            parse_supported_abis(&props),
+            vec!["arm64-v8a".to_string(), "armeabi-v7a".to_string()]
+        );
+    }
+
+    #[test]
+    fn parse_getprop_reads_general_fields() {
+        let props: HashMap<String, String> =
+            parse_getprop("[ro.product.brand]: [google]\n[ro.product.board]: [oriole]\n");
+
+        assert_eq!(props.get("ro.product.brand"), Some(&"google".to_string()));
+        assert_eq!(props.get("ro.product.board"), Some(&"oriole".to_string()));
+    }
+
+    #[test]
+    fn parse_battery_info_reads_health_and_status() {
+        let battery = parse_battery_info(
+            "level: 75\nstatus: 3\ntemperature: 305\nvoltage: 3990\nhealth: 2\n",
+        );
+
+        assert_eq!(battery.level_percent, Some(75));
+        assert_eq!(battery.status, Some("Discharging".to_string()));
+        assert_eq!(battery.temperature_celsius, Some(30.5));
+        assert_eq!(battery.voltage_millivolts, Some(3990));
+        assert_eq!(battery.health, Some("Good".to_string()));
+    }
+
+    #[test]
+    fn parse_ram_info_uses_memavailable() {
+        let ram =
+            parse_ram_info("MemTotal: 4096 kB\nMemAvailable: 2048 kB\n").expect("ram should parse");
+
+        assert_eq!(ram.total_bytes, 4_194_304);
+        assert_eq!(ram.available_bytes, 2_097_152);
+    }
+
+    #[test]
+    fn parse_storage_info_reads_data_partition() {
+        let storage = parse_storage_info(
+            "Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/block/dm-8 2000 1200 800 60% /data\n",
+        )
+        .expect("storage should parse");
+
+        assert_eq!(storage.total_bytes, 2_048_000);
+        assert_eq!(storage.available_bytes, 819_200);
+    }
+
+    #[test]
+    fn parse_bootloader_status_reads_vbmeta_state() {
+        let props: HashMap<String, String> = HashMap::from([(
+            "ro.boot.vbmeta.device_state".to_string(),
+            "locked".to_string(),
+        )]);
+
+        assert!(matches!(
+            parse_bootloader_status(&props),
+            BootloaderStatus::Locked
+        ));
+    }
+}

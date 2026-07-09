@@ -1,0 +1,24 @@
+pub mod adb;
+pub mod apps;
+pub mod commands;
+pub mod device;
+pub mod errors;
+pub mod files;
+pub mod utils;
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            commands::app_status,
+            commands::get_adb_settings,
+            commands::refresh_adb_state,
+            commands::reconnect_device,
+            commands::set_custom_adb_path,
+            commands::clear_custom_adb_path,
+            commands::get_dashboard_state,
+            commands::get_device_info_state
+        ])
+        .run(tauri::generate_context!())
+        .expect("failed to run Android Device Manager Professional");
+}

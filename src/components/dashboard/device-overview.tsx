@@ -1,0 +1,155 @@
+import type { ReactElement } from "react";
+import { BatteryCharging, Cpu, Database, HardDrive, LockKeyhole, ShieldCheck, Smartphone } from "lucide-react";
+import { SummaryCard } from "@/components/dashboard/summary-card";
+import { Card } from "@/components/ui/card";
+import type { DashboardSummary } from "@/types/dashboard";
+import { formatBytes, formatPercentage } from "@/utils/formatting";
+
+type DeviceOverviewProps = {
+  summary: DashboardSummary;
+};
+
+function labelRootStatus(value: DashboardSummary["rootStatus"]): string {
+  return value === "available" ? "Available" : "Unavailable";
+}
+
+function labelBootloaderStatus(value: DashboardSummary["bootloaderStatus"]): string {
+  if (value === "locked") {
+    return "Locked";
+  }
+
+  if (value === "unlocked") {
+    return "Unlocked";
+  }
+
+  return "Unknown";
+}
+
+function storageDetail(summary: DashboardSummary): string {
+  if (summary.storage === null) {
+    return "Storage information is unavailable.";
+  }
+
+  return `${formatBytes(summary.storage.availableBytes)} available of ${formatBytes(summary.storage.totalBytes)}`;
+}
+
+function ramDetail(summary: DashboardSummary): string {
+  if (summary.ram === null) {
+    return "RAM information is unavailable.";
+  }
+
+  return `${formatBytes(summary.ram.availableBytes)} available of ${formatBytes(summary.ram.totalBytes)}`;
+}
+
+function storageValue(summary: DashboardSummary): string {
+  if (summary.storage === null) {
+    return "Unavailable";
+  }
+
+  return `${formatPercentage(summary.storage.availableBytes, summary.storage.totalBytes)} free`;
+}
+
+function ramValue(summary: DashboardSummary): string {
+  if (summary.ram === null) {
+    return "Unavailable";
+  }
+
+  return `${formatPercentage(summary.ram.availableBytes, summary.ram.totalBytes)} free`;
+}
+
+function batteryValue(summary: DashboardSummary): string {
+  if (summary.battery.levelPercent === null) {
+    return "Unavailable";
+  }
+
+  return `${summary.battery.levelPercent}%`;
+}
+
+function batteryDetail(summary: DashboardSummary): string {
+  const status: string = summary.battery.status ?? "Unknown";
+  const temperature: string =
+    summary.battery.temperatureCelsius === null ? "temperature unavailable" : `${summary.battery.temperatureCelsius.toFixed(1)} C`;
+  const voltage: string =
+    summary.battery.voltageMillivolts === null ? "voltage unavailable" : `${summary.battery.voltageMillivolts} mV`;
+
+  return `${status}, ${temperature}, ${voltage}`;
+}
+
+export function DeviceOverview(props: DeviceOverviewProps): ReactElement {
+  const summary: DashboardSummary = props.summary;
+
+  return (
+    <div className="space-y-6">
+      <Card className="p-5">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm text-muted-foreground">Connected device</p>
+            <h1 className="mt-1 truncate text-2xl font-semibold">{summary.deviceName}</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {summary.manufacturer} {summary.model}
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+            <div className="rounded-md border border-border p-3">
+              <p className="text-muted-foreground">Android</p>
+              <p className="mt-1 font-medium">{summary.androidVersion}</p>
+            </div>
+            <div className="rounded-md border border-border p-3">
+              <p className="text-muted-foreground">API Level</p>
+              <p className="mt-1 font-medium">{summary.apiLevel}</p>
+            </div>
+            <div className="rounded-md border border-border p-3">
+              <p className="text-muted-foreground">Serial</p>
+              <p className="mt-1 max-w-44 truncate font-medium">{summary.serialNumber}</p>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <SummaryCard
+          detail={`Bootloader is ${labelBootloaderStatus(summary.bootloaderStatus).toLowerCase()}.`}
+          icon={<LockKeyhole className="h-5 w-5" aria-hidden="true" />}
+          title="Bootloader"
+          value={labelBootloaderStatus(summary.bootloaderStatus)}
+        />
+        <SummaryCard
+          detail="Root-only features are enabled only when root is available."
+          icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
+          title="Root Status"
+          value={labelRootStatus(summary.rootStatus)}
+        />
+        <SummaryCard
+          detail={storageDetail(summary)}
+          icon={<HardDrive className="h-5 w-5" aria-hidden="true" />}
+          title="Storage"
+          value={storageValue(summary)}
+        />
+        <SummaryCard
+          detail={ramDetail(summary)}
+          icon={<Cpu className="h-5 w-5" aria-hidden="true" />}
+          title="RAM"
+          value={ramValue(summary)}
+        />
+        <SummaryCard
+          detail={batteryDetail(summary)}
+          icon={<BatteryCharging className="h-5 w-5" aria-hidden="true" />}
+          title="Battery"
+          value={batteryValue(summary)}
+        />
+        <SummaryCard
+          detail={`${summary.manufacturer} ${summary.model}`}
+          icon={<Smartphone className="h-5 w-5" aria-hidden="true" />}
+          title="Device"
+          value={summary.deviceName}
+        />
+        <SummaryCard
+          detail="Dashboard data is collected with stable ADB shell commands."
+          icon={<Database className="h-5 w-5" aria-hidden="true" />}
+          title="Data Source"
+          value="ADB"
+        />
+      </section>
+    </div>
+  );
+}
