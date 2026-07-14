@@ -25,7 +25,6 @@ pub fn run() {
             commands::clear_app_cache,
             commands::clear_app_data,
             commands::uninstall_app,
-            commands::reinstall_app,
             commands::file_manager_state,
             commands::list_directory,
             commands::create_directory,

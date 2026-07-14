@@ -112,7 +112,6 @@ pub async fn uninstall_app(app: AppHandle, package: String) -> Result<(), AppErr
 }
 
 #[tauri::command]
-#[tauri::command]
 pub async fn file_manager_state(app: AppHandle) -> Result<FileManagerState, AppError> {
     AdbClient::new().file_manager_state(&app).await
 }

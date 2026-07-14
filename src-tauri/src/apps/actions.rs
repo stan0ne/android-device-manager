@@ -1,9 +1,7 @@
 use tauri::Emitter;
 
-use crate::adb::shell::{device_prefix, shell_command};
+use crate::adb::shell::shell_command;
 use crate::adb::types::{AdbDevice, AdbExecutable};
-use crate::apps::parser::parse_pm_path;
-use crate::apps::types::AppProgress;
 use crate::errors::AppError;
 use crate::utils::command_runner::CommandRunner;
 
@@ -25,17 +23,6 @@ impl<'a> AppActionRunner<'a> {
         let args: Vec<String> = shell_command(&device.serial_number, command);
         self.runner.run(&executable.path, &args).await?;
         Ok(())
-    }
-
-    async fn shell_capture(
-        &self,
-        executable: &AdbExecutable,
-        device: &AdbDevice,
-        command: &str,
-    ) -> Result<String, AppError> {
-        let args: Vec<String> = shell_command(&device.serial_number, command);
-        let output = self.runner.run(&executable.path, &args).await?;
-        Ok(output.stdout)
     }
 
     async fn run_pm_clear(
@@ -159,8 +146,6 @@ impl<'a> AppActionRunner<'a> {
         notify(app, "success", &format!("Uninstalled {package}"));
         Ok(())
     }
-
-    }
 }
 
 fn notify(app: &tauri::AppHandle, level: &str, message: &str) {
@@ -173,26 +158,4 @@ fn notify(app: &tauri::AppHandle, level: &str, message: &str) {
     );
 }
 
-fn emit_progress(app: &tauri::AppHandle, phase: &str, current: u32, total: u32) {
-    let _ = app.emit(
-        "apps-progress",
-        AppProgress {
-            phase: phase.to_string(),
-            current,
-            total,
-            done: false,
-        },
-    );
-}
 
-fn finish_progress(app: &tauri::AppHandle) {
-    let _ = app.emit(
-        "apps-progress",
-        AppProgress {
-            phase: "Ready".to_string(),
-            current: 1,
-            total: 1,
-            done: true,
-        },
-    );
-}
