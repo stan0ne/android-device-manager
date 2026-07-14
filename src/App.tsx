@@ -1,5 +1,6 @@
 import { useEffect, type ReactElement } from "react";
 import { AppShell } from "@/components/layout/app-shell";
+import { AboutDialog } from "@/components/common/about-dialog";
 import { resolvePage } from "@/routes/app-routes";
 import { useAdbStore } from "@/stores/adb-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -14,5 +15,10 @@ export default function App(): ReactElement {
     void loadAdb();
   }, [loadAdb]);
 
-  return <AppShell>{page}</AppShell>;
+  return (
+    <AppShell>
+      {page}
+      <AboutDialog />
+    </AppShell>
+  );
 }

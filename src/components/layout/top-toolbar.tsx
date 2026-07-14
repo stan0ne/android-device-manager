@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactElement } from "react";
-import { Moon, PlugZap, RefreshCw, RotateCcw, Sun, Wifi, WifiOff, X } from "lucide-react";
+import { CircleHelp, Moon, PlugZap, RefreshCw, RotateCcw, Sun, Wifi, WifiOff, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/common/notification-bell";
@@ -35,6 +35,7 @@ function labelForState(state: AdbState | null): string {
 export function TopToolbar(): ReactElement {
   const theme: "light" | "dark" = useUiStore((state) => state.theme);
   const toggleTheme: () => void = useUiStore((state) => state.toggleTheme);
+  const setAboutOpen: (open: boolean) => void = useUiStore((state) => state.setAboutOpen);
   const adbStatus = useAdbStore((state) => state.status);
   const adbState: AdbState | null = useAdbStore((state) => state.state);
   const adbError = useAdbStore((state) => state.error);
@@ -100,6 +101,9 @@ export function TopToolbar(): ReactElement {
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
         </Button>
         <NotificationBell />
+        <Button asChild={false} aria-label="About" onClick={() => setAboutOpen(true)} size="icon" type="button" variant="outline">
+          <CircleHelp className="h-4 w-4" aria-hidden="true" />
+        </Button>
         <Button asChild={false} aria-label="Toggle theme" onClick={toggleTheme} size="icon" type="button" variant="outline">
           {theme === "dark" ? (
             <Sun className="h-4 w-4" aria-hidden="true" />

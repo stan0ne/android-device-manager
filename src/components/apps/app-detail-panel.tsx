@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from "react";
-import { Ban, Download, Trash2, Zap } from "lucide-react";
+import { Ban, Trash2, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -89,13 +89,7 @@ export function AppDetailPanel(props: AppDetailPanelProps): ReactElement {
             onClick={() => props.onAction("clear_cache")}
           />
         </div>
-        <ActionButton
-          action="reinstall"
-          icon={<Download className="h-4 w-4" aria-hidden="true" />}
-          label="Reinstall existing package"
-          onClick={() => setConfirmAction("reinstall")}
-        />
-        <ActionButton
+          <ActionButton
           action="uninstall"
           destructive
           icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
@@ -150,8 +144,6 @@ function confirmTitle(action: AppAction | null): string {
       return "Disable application?";
     case "uninstall":
       return "Uninstall application?";
-    case "reinstall":
-      return "Reinstall application?";
     default:
       return "Confirm";
   }
@@ -163,8 +155,6 @@ function confirmDescription(action: AppAction | null): string {
       return "The application will be disabled and its launcher icon hidden until re-enabled.";
     case "uninstall":
       return "The application will be uninstalled for the current user. This cannot be undone from this panel.";
-    case "reinstall":
-      return "The existing APK will be pulled from the device and reinstalled, keeping its data.";
     default:
       return "";
   }
@@ -176,8 +166,6 @@ function confirmLabel(action: AppAction | null): string {
       return "Disable";
     case "uninstall":
       return "Uninstall";
-    case "reinstall":
-      return "Reinstall";
     default:
       return "Confirm";
   }
