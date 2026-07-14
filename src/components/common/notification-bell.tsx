@@ -15,7 +15,10 @@ export function NotificationBell(): ReactElement {
     <div className="relative">
       <button
         aria-label={`${unreadCount} unread notifications`}
-        className="relative flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted"
+        className={cn(
+          "relative flex h-7 w-7 items-center justify-center rounded-lg transition-colors",
+          open ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        )}
         onClick={() => {
           setOpen(!open);
           if (!open) markAllRead();
@@ -24,7 +27,7 @@ export function NotificationBell(): ReactElement {
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-4 min-w-[14px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">
+          <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -33,9 +36,9 @@ export function NotificationBell(): ReactElement {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full z-50 mt-2 w-80 rounded-md border border-border bg-card shadow-lg">
-            <div className="flex items-center justify-between border-b border-border px-3 py-2">
-              <span className="text-xs font-medium text-muted-foreground">Notifications</span>
+          <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-border bg-card shadow-xl">
+            <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+              <span className="text-xs font-semibold text-muted-foreground">Notifications</span>
               {items.length > 0 && (
                 <button
                   className="text-xs text-muted-foreground hover:text-foreground"
@@ -51,7 +54,7 @@ export function NotificationBell(): ReactElement {
             ) : (
               <div className="max-h-72 divide-y divide-border overflow-auto">
                 {items.map((n) => (
-                  <div key={n.id} className="flex items-start gap-3 px-3 py-2.5">
+                  <div key={n.id} className="flex items-start gap-3 px-4 py-2.5 transition-colors hover:bg-muted/30">
                     <span className={cn("mt-0.5 shrink-0", toneClass(n.level))}>
                       {n.level === "error" ? (
                         <XCircle className="h-4 w-4" aria-hidden="true" />
@@ -64,7 +67,7 @@ export function NotificationBell(): ReactElement {
                     <p className="min-w-0 flex-1 text-sm">{n.message}</p>
                     <button
                       aria-label="Dismiss"
-                      className="shrink-0 text-muted-foreground hover:text-foreground"
+                      className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                       onClick={() => dismiss(n.id)}
                       type="button"
                     >

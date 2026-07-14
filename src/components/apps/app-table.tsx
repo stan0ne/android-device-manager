@@ -1,5 +1,5 @@
 import { useCallback, type ReactElement } from "react";
-import { Check, Package } from "lucide-react";
+import { Check, Package, Smartphone } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/utils/cn";
 import { prettyPackageName } from "@/utils/formatting";
@@ -38,24 +38,25 @@ export function AppTable(props: AppTableProps): ReactElement {
 
   if (props.apps.length === 0) {
     return (
-      <div className="flex min-h-40 items-center justify-center text-sm text-muted-foreground">
-        No applications match the current filters.
+      <div className="flex min-h-40 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+        <Package className="h-8 w-8 text-muted-foreground/40" aria-hidden="true" />
+        <p>No applications match the current filters.</p>
       </div>
     );
   }
 
   return (
-    <div className="h-full rounded-md border border-border">
+    <div className="h-full overflow-hidden rounded-xl border border-border">
       <table className="w-full table-fixed border-collapse text-sm">
         <colgroup>
-          <col className="w-[40px]" />
+          <col className="w-[44px]" />
           <col className="w-auto" />
           <col className="w-[80px]" />
           <col className="w-[90px]" />
         </colgroup>
         <thead className="sticky top-0 z-10 bg-card">
           <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-            <th className="w-[40px] px-2 py-2">
+            <th className="w-[44px] px-3 py-3">
               <button
                 aria-label={allSelected ? "Deselect all" : "Select all"}
                 className={cn(
@@ -68,9 +69,9 @@ export function AppTable(props: AppTableProps): ReactElement {
                 {allSelected && <Check className="h-3 w-3" aria-hidden="true" />}
               </button>
             </th>
-            <th className="px-3 py-2 font-medium">Application</th>
-            <th className="px-3 py-2 font-medium">Type</th>
-            <th className="px-3 py-2 font-medium">Status</th>
+            <th className="px-3 py-3 font-medium">Application</th>
+            <th className="px-3 py-3 font-medium">Type</th>
+            <th className="px-3 py-3 font-medium">Status</th>
           </tr>
         </thead>
         <tbody>
@@ -79,12 +80,12 @@ export function AppTable(props: AppTableProps): ReactElement {
             return (
               <tr
                 className={cn(
-                  "border-b border-border/60 transition-colors hover:bg-muted/60",
-                  checked && "bg-muted/40",
+                  "border-b border-border/40 transition-colors last:border-b-0 hover:bg-muted/50",
+                  checked && "bg-primary/5",
                 )}
                 key={app.packageName}
               >
-                <td className="w-[40px] px-2 py-2">
+                <td className="w-[44px] px-3 py-2.5">
                   <button
                     aria-label={`Select ${app.appName !== app.packageName ? app.appName : prettyPackageName(app.packageName)}`}
                     className={cn(
@@ -101,7 +102,7 @@ export function AppTable(props: AppTableProps): ReactElement {
                   </button>
                 </td>
                 <td
-                  className="cursor-pointer px-3 py-2"
+                  className="cursor-pointer px-3 py-2.5"
                   onClick={() => props.onSelect(app.packageName)}
                 >
                   <div className="flex items-center gap-3">
@@ -112,12 +113,12 @@ export function AppTable(props: AppTableProps): ReactElement {
                     </div>
                   </div>
                 </td>
-                <td className="px-3 py-2">
+                <td className="px-3 py-2.5">
                   <Badge tone={app.appType === "system" ? "neutral" : "success"}>
                     {app.appType === "system" ? "System" : "User"}
                   </Badge>
                 </td>
-                <td className="px-3 py-2">
+                <td className="px-3 py-2.5">
                   <Badge tone={app.enabled ? "success" : "warning"}>
                     {app.enabled ? "Enabled" : "Disabled"}
                   </Badge>
@@ -136,15 +137,15 @@ function AppIcon(props: { app: InstalledApp }): ReactElement {
     return (
       <img
         alt=""
-        className="h-8 w-8 shrink-0 rounded"
+        className="h-9 w-9 shrink-0 rounded-xl"
         src={`data:image/png;base64,${props.app.icon}`}
       />
     );
   }
 
   return (
-    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground">
-      <Package className="h-4 w-4" aria-hidden="true" />
+    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-100 to-emerald-50 text-emerald-600 dark:from-emerald-950 dark:to-emerald-900 dark:text-emerald-400">
+      <Smartphone className="h-4 w-4" aria-hidden="true" />
     </div>
   );
 }

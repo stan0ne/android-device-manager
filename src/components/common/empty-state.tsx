@@ -8,8 +8,8 @@ type EmptyStateProps = {
 
 export function EmptyState(props: EmptyStateProps): ReactElement {
   return (
-    <section className="flex min-h-[360px] flex-col items-center justify-center gap-4 rounded-md border border-dashed border-border bg-card p-8 text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-md bg-muted text-muted-foreground">
+    <section className="flex min-h-[360px] flex-col items-center justify-center gap-5 rounded-xl border border-dashed border-border bg-card p-8 text-center">
+      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary dark:bg-primary/20">
         {props.icon}
       </div>
       <div className="max-w-md">

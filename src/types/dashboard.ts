@@ -33,6 +33,7 @@ export type DashboardSummary = {
   storage: StorageSummary | null;
   ram: RamSummary | null;
   battery: BatterySummary;
+  deviceType: "phone" | "tablet";
 };
 
 export type DashboardState = {

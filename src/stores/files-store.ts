@@ -31,7 +31,7 @@ type FilesStore = {
   download: (path: string) => Promise<void>;
   select: (path: string | null) => void;
   setProgress: (progress: FileProgress | null) => void;
-  pushNotification: (notification: FileNotify) => void;
+  pushNotification: (notification: Omit<FileNotify, "id">) => void;
   dismissNotification: (index: number) => void;
 };
 
@@ -85,12 +85,13 @@ export const useFilesStore = create<FilesStore>((set, get) => ({
     }
   },
   navigate: async (path: string) => {
+    const previousPath: string = get().currentPath;
     set({ currentPath: path, selectedPath: null, status: "loading", error: null });
     try {
       const entries: FileEntry[] = await listDirectory(path);
       set({ entries, status: "ready", error: null });
     } catch (error: unknown) {
-      set({ status: "error", error: asAppError(error) });
+      set({ currentPath: previousPath, status: "error", error: asAppError(error) });
     }
   },
   refresh: async () => {
@@ -143,10 +144,20 @@ export const useFilesStore = create<FilesStore>((set, get) => ({
   },
   select: (path: string | null) => set({ selectedPath: path }),
   setProgress: (progress: FileProgress | null) => set({ progress }),
-  pushNotification: (notification: FileNotify) =>
-    set((state) => ({ notifications: [...state.notifications, notification].slice(-4) })),
-  dismissNotification: (index: number) =>
-    set((state) => ({ notifications: state.notifications.filter((_, i) => i !== index) })),
+  pushNotification: (notification: Omit<FileNotify, "id">) => {
+    const notif: FileNotify = { id: Date.now() + Math.random(), ...notification };
+    set((state) => ({ notifications: [...state.notifications, notif].slice(-4) }));
+    if (notif.level !== "error") {
+      setTimeout(() => {
+        const current = get().notifications;
+        if (current.some((n) => n.id === notif.id)) {
+          set({ notifications: current.filter((n) => n.id !== notif.id) });
+        }
+      }, 4000);
+    }
+  },
+  dismissNotification: (id: number) =>
+    set((state) => ({ notifications: state.notifications.filter((n) => n.id !== id) })),
 }));
 
 function asAppError(error: unknown): AppError {

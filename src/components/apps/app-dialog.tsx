@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from "react";
-import { Ban, Download, Trash2, Zap } from "lucide-react";
+import { Ban, Download, Trash2, Zap, Smartphone, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -30,36 +30,34 @@ export function AppDialog(props: AppDialogProps): ReactElement | null {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
-      <div className="flex w-full max-w-sm flex-col rounded-md border border-border bg-card shadow-lg">
-        <header className="flex items-start gap-3 border-b border-border p-4">
+      <div className="flex w-full max-w-sm flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
+        <header className="flex items-start gap-4 border-b border-border bg-gradient-to-r from-emerald-500/5 to-transparent p-5">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+            <Smartphone className="h-6 w-6" aria-hidden="true" />
+          </div>
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-base font-semibold">{app.appName !== app.packageName ? app.appName : prettyPackageName(app.packageName)}</h2>
-            <p className="truncate text-xs text-muted-foreground">{app.packageName}</p>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">{app.packageName}</p>
+            <div className="mt-2 flex gap-2">
+              <Badge tone={app.appType === "system" ? "neutral" : "success"}>
+                {app.appType === "system" ? "System" : "User"}
+              </Badge>
+              <Badge tone={app.enabled ? "success" : "warning"}>
+                {app.enabled ? "Enabled" : "Disabled"}
+              </Badge>
+            </div>
           </div>
-          <Button
-            asChild={false}
+          <button
             aria-label="Close"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
             onClick={props.onClose}
-            size="icon"
             type="button"
-            variant="ghost"
           >
-            <span className="text-lg leading-none">×</span>
-          </Button>
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
         </header>
 
-        <div className="p-4">
-          <div className="flex gap-2">
-            <Badge tone={app.appType === "system" ? "neutral" : "success"}>
-              {app.appType === "system" ? "System" : "User"}
-            </Badge>
-            <Badge tone={app.enabled ? "success" : "warning"}>
-              {app.enabled ? "Enabled" : "Disabled"}
-            </Badge>
-          </div>
-        </div>
-
-        <footer className="space-y-2 border-t border-border p-4">
+        <footer className="space-y-2 p-5">
           {app.enabled ? (
             <ActionButton
               action="disable"

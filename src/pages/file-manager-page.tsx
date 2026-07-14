@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactElement } from "react";
-import { FolderOpen } from "lucide-react";
+import { ArrowLeft, FolderOpen, ShieldOff } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/common/empty-state";
 import { ErrorView } from "@/components/common/error-view";
@@ -53,7 +53,7 @@ export function FileManagerPage(): ReactElement {
   const dragDepth = useRef<number>(0);
 
   useEffect(() => {
-    if (status !== "ready") {
+    if (status === "idle") {
       void loadState();
     }
   }, [loadState, status]);
@@ -119,13 +119,11 @@ export function FileManagerPage(): ReactElement {
         />
       );
     }
-
-    return <ErrorView message={error?.message ?? "The file manager could not be loaded."} title="File manager unavailable" />;
   }
 
   return (
     <div
-      className="flex h-full flex-col p-6"
+      className="h-full overflow-auto p-6"
       onDragLeave={() => {
         dragDepth.current -= 1;
       }}
@@ -135,26 +133,45 @@ export function FileManagerPage(): ReactElement {
       }}
       onDrop={handleDrop}
     >
-      <FileToolbar
-        currentPath={currentPath}
-        loading={progress !== null && !progress.done}
-        onNavigate={(path) => void navigate(path)}
-        onRefresh={() => void refresh()}
-        onUp={() => void navigate(parentPath())}
-        onCreateFolder={() => setShowNewFolder(true)}
-        onUploadFiles={(files) => void uploadFiles(files)}
-        roots={roots}
-      />
+      {status === "error" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="flex w-full max-w-sm flex-col items-center gap-5 rounded-xl border border-border bg-card p-6 text-center shadow-2xl">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+              <ShieldOff className="h-7 w-7" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold">File manager unavailable</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {error?.message ?? "The file manager could not be loaded."}
+              </p>
+            </div>
+            <button
+              className="flex items-center gap-2 rounded-lg border border-border bg-card px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+              onClick={() => void navigate(currentPath)}
+              type="button"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Back</span>
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="flex flex-col gap-3">
+        <FileToolbar
+          currentPath={currentPath}
+          loading={progress !== null && !progress.done}
+          onNavigate={(path) => void navigate(path)}
+          onRefresh={() => void refresh()}
+          onUp={() => void navigate(parentPath())}
+          onCreateFolder={() => setShowNewFolder(true)}
+          onUploadFiles={(files) => void uploadFiles(files)}
+          roots={roots}
+        />
 
-      <div className="mt-3">
         <FileBreadcrumb onNavigate={(path) => void navigate(path)} path={currentPath} />
-      </div>
 
-      <div className="mt-2">
         <FileProgressBar progress={progress} />
-      </div>
 
-      <div className="mt-2 flex min-h-0 flex-1 gap-2">
         <FileTable
           entries={entries}
           onDelete={(path) => {

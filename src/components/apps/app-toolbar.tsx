@@ -37,10 +37,12 @@ export function AppToolbar(props: AppToolbarProps): ReactElement {
   return (
     <div className="flex flex-wrap items-center gap-3 border-b border-border pb-4">
       <div className="relative min-w-[240px] flex-1">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <div className="pointer-events-none absolute left-3 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center text-muted-foreground">
+          <Search className="h-4 w-4" aria-hidden="true" />
+        </div>
         <input
           aria-label="Search applications"
-          className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-9 w-full rounded-lg border border-input bg-background pl-10 pr-3 text-sm outline-none transition-colors focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-ring"
           onChange={(event) => props.onQueryChange(event.target.value)}
           placeholder="Search by name or package"
           type="text"
@@ -48,7 +50,7 @@ export function AppToolbar(props: AppToolbarProps): ReactElement {
         />
       </div>
 
-      <div className="flex items-center gap-1 rounded-md border border-border p-1">
+      <div className="flex items-center gap-0.5 rounded-lg border border-border bg-muted/30 p-0.5">
         {appTypeOptions.map((option) => (
           <ToolbarToggle
             key={`type-${option.label}`}
@@ -59,7 +61,7 @@ export function AppToolbar(props: AppToolbarProps): ReactElement {
         ))}
       </div>
 
-      <div className="flex items-center gap-1 rounded-md border border-border p-1">
+      <div className="flex items-center gap-0.5 rounded-lg border border-border bg-muted/30 p-0.5">
         {enabledOptions.map((option) => (
           <ToolbarToggle
             key={`enabled-${option.label}`}
@@ -72,7 +74,7 @@ export function AppToolbar(props: AppToolbarProps): ReactElement {
 
       <select
         aria-label="Sort field"
-        className="h-9 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-9 rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-ring"
         onChange={(event) =>
           props.onSortChange({ ...props.sort, field: event.target.value as AppSortField })
         }
@@ -80,7 +82,7 @@ export function AppToolbar(props: AppToolbarProps): ReactElement {
       >
         {sortOptions.map((option) => (
           <option key={option.value} value={option.value}>
-            Sort: {option.label}
+            {option.label}
           </option>
         ))}
       </select>
@@ -112,7 +114,9 @@ export function AppToolbar(props: AppToolbarProps): ReactElement {
         <RefreshCw className={cn("h-4 w-4", props.loading && "animate-spin")} aria-hidden="true" />
       </Button>
 
-      <Package className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+        <Package className="h-4 w-4" aria-hidden="true" />
+      </div>
     </div>
   );
 }
@@ -121,8 +125,10 @@ function ToolbarToggle(props: { active: boolean; label: string; onClick: () => v
   return (
     <button
       className={cn(
-        "h-7 rounded px-2.5 text-xs font-medium transition-colors",
-        props.active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
+        "h-7 rounded-md px-2.5 text-xs font-medium transition-all",
+        props.active
+          ? "bg-primary text-primary-foreground shadow-sm"
+          : "text-muted-foreground hover:text-foreground",
       )}
       onClick={props.onClick}
       type="button"

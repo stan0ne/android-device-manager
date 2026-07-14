@@ -28,7 +28,11 @@ export function DeviceInfoPage(): ReactElement {
   }
 
   if (deviceInfoState?.info !== undefined && deviceInfoState.info !== null) {
-    return <DeviceInfoView info={deviceInfoState.info} />;
+    return (
+      <div className="h-full overflow-auto p-6">
+        <DeviceInfoView info={deviceInfoState.info} />
+      </div>
+    );
   }
 
   if (deviceInfoState?.adbState.status === "unauthorized") {

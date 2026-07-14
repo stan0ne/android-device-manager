@@ -59,6 +59,7 @@ pub struct DashboardSummary {
     pub storage: Option<StorageSummary>,
     pub ram: Option<RamSummary>,
     pub battery: BatterySummary,
+    pub device_type: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -104,6 +105,7 @@ impl<'a> DashboardReader<'a> {
         let battery: BatterySummary = parse_battery_summary(&battery_output);
         let manufacturer: String = prop_or_unknown(&props, "ro.product.manufacturer");
         let model: String = prop_or_unknown(&props, "ro.product.model");
+        let device_type: String = detect_device_type(&props);
 
         Ok(DashboardSummary {
             device_name: format_device_name(&manufacturer, &model),
@@ -117,6 +119,7 @@ impl<'a> DashboardReader<'a> {
             storage,
             ram,
             battery,
+            device_type,
         })
     }
 
@@ -234,6 +237,26 @@ fn prop_or_unknown(props: &HashMap<String, String>, key: &str) -> String {
         .filter(|value| !value.trim().is_empty())
         .cloned()
         .unwrap_or_else(|| "Unknown".to_string())
+}
+
+fn detect_device_type(props: &HashMap<String, String>) -> String {
+    let characteristics: &str = props
+        .get("ro.build.characteristics")
+        .map(String::as_str)
+        .unwrap_or("");
+    if characteristics.contains("tablet") {
+        return "tablet".to_string();
+    }
+    let density: &str = props
+        .get("ro.sf.lcd_density")
+        .map(String::as_str)
+        .unwrap_or("");
+    if let Ok(dpi) = density.parse::<u16>() {
+        if dpi < 280 {
+            return "tablet".to_string();
+        }
+    }
+    "phone".to_string()
 }
 
 fn format_device_name(manufacturer: &str, model: &str) -> String {

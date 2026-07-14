@@ -99,12 +99,8 @@ impl<'a> AppActionRunner<'a> {
         device: &AdbDevice,
         package: &str,
     ) -> Result<(), AppError> {
-        let args: Vec<String> = device_prefix(&device.serial_number)
-            .into_iter()
-            .chain(["uninstall".to_string(), package.to_string()])
-            .collect();
-
-        self.runner.run(&executable.path, &args).await?;
+        self.run_shell(executable, device, &format!("pm uninstall --user 0 {package}"))
+            .await?;
         notify(app, "success", &format!("Uninstalled {package}"));
         Ok(())
     }

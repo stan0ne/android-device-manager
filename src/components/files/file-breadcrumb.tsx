@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Home } from "lucide-react";
 import { cn } from "@/utils/cn";
 
 type FileBreadcrumbProps = {
@@ -28,15 +28,22 @@ export function FileBreadcrumb(props: FileBreadcrumbProps): ReactElement {
           {index > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
           <button
             className={cn(
-              "truncate rounded px-1.5 py-0.5",
+              "truncate rounded-lg px-2 py-1 transition-colors",
               index === crumbs.length - 1
-                ? "bg-muted font-medium text-foreground"
-                : "text-muted-foreground hover:bg-muted",
+                ? "bg-primary/10 font-medium text-primary"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
             onClick={() => props.onNavigate(crumb.path)}
             type="button"
           >
-            {crumb.label}
+            {index === 0 && crumb.label === "/" ? (
+              <span className="flex items-center gap-1">
+                <Home className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Root</span>
+              </span>
+            ) : (
+              crumb.label
+            )}
           </button>
         </span>
       ))}

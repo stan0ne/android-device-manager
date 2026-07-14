@@ -20,15 +20,27 @@ export function DashboardPage(): ReactElement {
   }, [load, status]);
 
   if (status === "loading" || status === "idle") {
-    return <LoadingView label="Loading dashboard summary..." />;
+    return (
+      <div className="h-full overflow-auto p-6">
+        <LoadingView label="Loading dashboard summary..." />
+      </div>
+    );
   }
 
   if (error !== null) {
-    return <ErrorView message={error.message} title="Dashboard could not be loaded" />;
+    return (
+      <div className="h-full overflow-auto p-6">
+        <ErrorView message={error.message} title="Dashboard could not be loaded" />
+      </div>
+    );
   }
 
   if (dashboardState?.summary !== undefined && dashboardState.summary !== null) {
-    return <div className="p-6"><DeviceOverview summary={dashboardState.summary} /></div>;
+    return (
+      <div className="h-full overflow-auto p-6">
+        <DeviceOverview summary={dashboardState.summary} />
+      </div>
+    );
   }
 
   if (dashboardState?.adbState.status === "unauthorized") {

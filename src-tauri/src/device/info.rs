@@ -18,6 +18,7 @@ pub struct GeneralInfo {
     pub codename: String,
     pub board: String,
     pub hardware: String,
+    pub imeis: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -131,6 +132,11 @@ impl<'a> DeviceInfoReader<'a> {
             .map(|output| output.trim().to_string())
             .unwrap_or_else(|_| "Unknown".to_string());
         let root_status: RootStatus = self.detect_root(executable, &device.serial_number).await?;
+        let imeis: Vec<String> = self
+            .shell(executable, &device.serial_number, "dumpsys iphonesubinfo")
+            .await
+            .map(|output| parse_imeis(&output))
+            .unwrap_or_default();
 
         Ok(DeviceInfo {
             general: GeneralInfo {
@@ -141,6 +147,7 @@ impl<'a> DeviceInfoReader<'a> {
                 codename: prop_or_unknown(&props, "ro.build.version.codename"),
                 board: prop_or_unknown(&props, "ro.product.board"),
                 hardware: prop_or_unknown(&props, "ro.hardware"),
+                imeis,
             },
             android: AndroidInfo {
                 android_version: prop_or_unknown(&props, "ro.build.version.release"),
@@ -317,6 +324,29 @@ fn parse_bootloader_status(props: &HashMap<String, String>) -> BootloaderStatus 
         Some("unlocked") => BootloaderStatus::Unlocked,
         _ => BootloaderStatus::Unknown,
     }
+}
+
+fn parse_imeis(output: &str) -> Vec<String> {
+    output
+        .lines()
+        .filter_map(|line| {
+            let trimmed = line.trim();
+            if trimmed.len() < 15 {
+                return None;
+            }
+
+            if !trimmed.to_ascii_lowercase().contains("imei") {
+                return None;
+            }
+
+            let value = trimmed.split(':').nth(1)?.trim();
+            if value.is_empty() || !value.chars().all(|c| c.is_ascii_digit()) {
+                return None;
+            }
+
+            Some(value.to_string())
+        })
+        .collect()
 }
 
 fn parse_storage_info(output: &str) -> Option<StorageInfo> {

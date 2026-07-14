@@ -13,10 +13,10 @@ export function BatchActionBar(props: BatchActionBarProps): ReactElement | null 
   if (props.count === 0) return null;
 
   return (
-    <div className="flex items-center gap-3 border-t border-border bg-card px-4 py-2.5">
+    <div className="flex items-center gap-3 border-t border-border bg-card px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
       <button
         aria-label="Clear selection"
-        className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+        className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
         onClick={props.onClear}
         type="button"
       >
@@ -27,7 +27,7 @@ export function BatchActionBar(props: BatchActionBarProps): ReactElement | null 
       <div className="ml-auto flex items-center gap-2">
         <Button
           asChild={false}
-          className="h-8 px-2.5 text-xs"
+          className="h-8 px-3 text-xs"
           onClick={() => props.onBatchAction("clear_cache")}
           type="button"
           variant="outline"
@@ -37,7 +37,7 @@ export function BatchActionBar(props: BatchActionBarProps): ReactElement | null 
         </Button>
         <Button
           asChild={false}
-          className="h-8 px-2.5 text-xs"
+          className="h-8 px-3 text-xs"
           onClick={() => props.onBatchAction("disable")}
           type="button"
           variant="outline"
@@ -47,7 +47,7 @@ export function BatchActionBar(props: BatchActionBarProps): ReactElement | null 
         </Button>
         <Button
           asChild={false}
-          className="h-8 px-2.5 text-xs bg-destructive text-destructive-foreground hover:opacity-90"
+          className="h-8 px-3 text-xs bg-destructive text-destructive-foreground hover:opacity-90"
           onClick={() => props.onBatchAction("uninstall")}
           type="button"
           variant="default"

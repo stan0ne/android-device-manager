@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactElement } from "react";
-import { CheckCircle2, Clock, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, Loader2, ListTodo, XCircle } from "lucide-react";
 import { useActionQueueStore } from "@/stores/action-queue-store";
 import { cn } from "@/utils/cn";
 import { prettyPackageName } from "@/utils/formatting";
@@ -19,13 +19,16 @@ export function QueueIndicator(): ReactElement | null {
     <div className="relative">
       <button
         aria-label={`${pendingCount} pending operations`}
-        className="relative flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted"
+        className={cn(
+          "relative flex h-7 w-7 items-center justify-center rounded-lg transition-colors",
+          open ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        )}
         onClick={() => setOpen(!open)}
         type="button"
       >
-        <Clock className="h-4 w-4" aria-hidden="true" />
+        <ListTodo className="h-4 w-4" aria-hidden="true" />
         {pendingCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-4 min-w-[14px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">
+          <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">
             {pendingCount}
           </span>
         )}
@@ -36,17 +39,20 @@ export function QueueIndicator(): ReactElement | null {
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div
             ref={panelRef}
-            className="absolute right-0 top-full z-50 mt-2 w-80 rounded-md border border-border bg-card shadow-lg"
+            className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-border bg-card shadow-xl"
           >
-            <div className="border-b border-border px-3 py-2 text-xs font-medium text-muted-foreground">
-              Operation Queue
+            <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+              <span className="text-xs font-semibold text-muted-foreground">Operation Queue</span>
+              {items.length > 0 && (
+                <span className="text-xs text-muted-foreground">{items.length} items</span>
+              )}
             </div>
             {items.length === 0 ? (
-              <div className="px-3 py-4 text-center text-sm text-muted-foreground">Queue is empty</div>
+              <div className="px-3 py-6 text-center text-sm text-muted-foreground">Queue is empty</div>
             ) : (
               <div className="max-h-72 divide-y divide-border overflow-auto">
                 {items.map((item) => (
-                  <div key={item.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
+                  <div key={item.id} className="flex items-center gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-muted/30">
                     <StatusIcon status={item.status} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{item.appName !== item.packageName ? item.appName : prettyPackageName(item.packageName)}</p>
@@ -57,7 +63,7 @@ export function QueueIndicator(): ReactElement | null {
                     </div>
                     {item.status === "failed" && (
                       <button
-                        className="shrink-0 text-xs font-medium text-primary hover:underline"
+                        className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10"
                         onClick={() => retry(item.id)}
                         type="button"
                       >

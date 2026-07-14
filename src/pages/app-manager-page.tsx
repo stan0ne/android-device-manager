@@ -159,22 +159,22 @@ export function AppManagerPage(): ReactElement {
   }
 
   return (
-    <div className="flex h-full flex-col p-6">
-      <AppToolbar
-        filter={filter}
-        loading={progress !== null && !progress.done}
-        onFilterChange={setFilter}
-        onQueryChange={(value) => setFilter({ query: value })}
-        onRefresh={() => void load()}
-        onSortChange={handleSortChange}
-        query={filter.query}
-        sort={sort}
-      />
-      <AppProgressBar progress={progress} />
-      <div className="flex shrink-0 items-center justify-end px-1 py-1">
-        <QueueIndicator />
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto pb-12">
+    <div className="h-full overflow-auto p-6 pb-16">
+      <div className="flex flex-col gap-4">
+        <AppToolbar
+          filter={filter}
+          loading={progress !== null && !progress.done}
+          onFilterChange={setFilter}
+          onQueryChange={(value) => setFilter({ query: value })}
+          onRefresh={() => void load()}
+          onSortChange={handleSortChange}
+          query={filter.query}
+          sort={sort}
+        />
+        <AppProgressBar progress={progress} />
+        <div className="flex items-center justify-end px-1">
+          <QueueIndicator />
+        </div>
         <AppTable
           apps={visibleApps}
           selectedPackages={selectedPackages}

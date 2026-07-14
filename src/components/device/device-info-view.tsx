@@ -1,18 +1,30 @@
 import type { ReactElement } from "react";
-import { InfoSection, type InfoItem } from "@/components/device/info-section";
+import {
+  BatteryCharging,
+  Cpu,
+  HardDrive,
+  LockKeyhole,
+  MemoryStick,
+  Microchip,
+  MonitorCog,
+  ShieldCheck,
+  Smartphone,
+  CircuitBoard,
+} from "lucide-react";
+import { InfoCard } from "@/components/device/info-card";
+import { InfoRow } from "@/components/device/info-row";
+import { Card } from "@/components/ui/card";
 import type { BootloaderStatus, RootStatus } from "@/types/dashboard";
 import type { DeviceInfo } from "@/types/device-info";
 import { formatBytes } from "@/utils/formatting";
+import { cn } from "@/utils/cn";
 
 type DeviceInfoViewProps = {
   info: DeviceInfo;
 };
 
 function nullableValue(value: string | number | null): string {
-  if (value === null) {
-    return "Unavailable";
-  }
-
+  if (value === null) return "Unavailable";
   return String(value);
 }
 
@@ -21,117 +33,169 @@ function labelRootStatus(value: RootStatus): string {
 }
 
 function labelBootloaderStatus(value: BootloaderStatus): string {
-  if (value === "locked") {
-    return "Locked";
-  }
-
-  if (value === "unlocked") {
-    return "Unlocked";
-  }
-
+  if (value === "locked") return "Locked";
+  if (value === "unlocked") return "Unlocked";
   return "Unknown";
 }
 
-function generalItems(info: DeviceInfo): InfoItem[] {
-  return [
-    { label: "Manufacturer", value: info.general.manufacturer },
-    { label: "Brand", value: info.general.brand },
-    { label: "Model", value: info.general.model },
-    { label: "Device", value: info.general.device },
-    { label: "Codename", value: info.general.codename },
-    { label: "Board", value: info.general.board },
-    { label: "Hardware", value: info.general.hardware },
-  ];
+function ramUsagePercent(info: DeviceInfo): number | null {
+  if (info.ram === null) return null;
+  return Math.round((1 - info.ram.availableBytes / info.ram.totalBytes) * 100);
 }
 
-function androidItems(info: DeviceInfo): InfoItem[] {
-  return [
-    { label: "Android Version", value: info.android.androidVersion },
-    { label: "API Level", value: info.android.apiLevel },
-    { label: "Build Number", value: info.android.buildNumber },
-    { label: "Build Fingerprint", value: info.android.buildFingerprint },
-    { label: "Security Patch", value: info.android.securityPatch },
-    { label: "Kernel Version", value: info.android.kernelVersion },
-  ];
+function storageUsagePercent(info: DeviceInfo): number | null {
+  if (info.storage === null) return null;
+  return Math.round((1 - info.storage.availableBytes / info.storage.totalBytes) * 100);
 }
 
-function cpuItems(info: DeviceInfo): InfoItem[] {
-  return [
-    { label: "Architecture", value: info.cpu.architecture },
-    { label: "Supported ABIs", value: info.cpu.supportedAbis.join(", ") },
-  ];
+function batteryLevel(info: DeviceInfo): number {
+  return info.battery.levelPercent ?? 0;
 }
 
-function ramItems(info: DeviceInfo): InfoItem[] {
-  if (info.ram === null) {
-    return [
-      { label: "Total", value: "Unavailable" },
-      { label: "Available", value: "Unavailable" },
-    ];
-  }
-
-  return [
-    { label: "Total", value: formatBytes(info.ram.totalBytes) },
-    { label: "Available", value: formatBytes(info.ram.availableBytes) },
-  ];
-}
-
-function storageItems(info: DeviceInfo): InfoItem[] {
-  if (info.storage === null) {
-    return [
-      { label: "Total", value: "Unavailable" },
-      { label: "Available", value: "Unavailable" },
-    ];
-  }
-
-  return [
-    { label: "Total", value: formatBytes(info.storage.totalBytes) },
-    { label: "Available", value: formatBytes(info.storage.availableBytes) },
-  ];
-}
-
-function batteryItems(info: DeviceInfo): InfoItem[] {
-  const temperature: string =
-    info.battery.temperatureCelsius === null ? "Unavailable" : `${info.battery.temperatureCelsius.toFixed(1)} C`;
-  const voltage: string =
-    info.battery.voltageMillivolts === null ? "Unavailable" : `${info.battery.voltageMillivolts} mV`;
-
-  return [
-    { label: "Status", value: nullableValue(info.battery.status) },
-    { label: "Level", value: info.battery.levelPercent === null ? "Unavailable" : `${info.battery.levelPercent}%` },
-    { label: "Temperature", value: temperature },
-    { label: "Voltage", value: voltage },
-    { label: "Health", value: nullableValue(info.battery.health) },
-  ];
-}
-
-function securityItems(info: DeviceInfo): InfoItem[] {
-  return [
-    { label: "SELinux Status", value: info.security.selinuxStatus },
-    { label: "Root Status", value: labelRootStatus(info.security.rootStatus) },
-    { label: "Bootloader", value: labelBootloaderStatus(info.security.bootloaderStatus) },
-  ];
+function isCharging(info: DeviceInfo): boolean {
+  const s = info.battery.status?.toLowerCase() ?? "";
+  return s.includes("charg") || s.includes("full");
 }
 
 export function DeviceInfoView(props: DeviceInfoViewProps): ReactElement {
   const info: DeviceInfo = props.info;
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold">Device Information</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {info.general.manufacturer} {info.general.model}
-        </p>
-      </div>
-      <section className="grid gap-4 lg:grid-cols-2">
-        <InfoSection items={generalItems(info)} title="General" />
-        <InfoSection items={androidItems(info)} title="Android" />
-        <InfoSection items={cpuItems(info)} title="CPU" />
-        <InfoSection items={ramItems(info)} title="RAM" />
-        <InfoSection items={storageItems(info)} title="Storage" />
-        <InfoSection items={batteryItems(info)} title="Battery" />
-        <InfoSection items={securityItems(info)} title="Security" />
+    <div className="space-y-6">
+      <Card className="overflow-hidden p-0">
+        <div className="bg-gradient-to-r from-violet-500/10 to-violet-500/5 p-6">
+          <div className="flex items-center gap-5">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-violet-500/15 text-violet-600 dark:text-violet-400">
+              <Smartphone className="h-8 w-8" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-muted-foreground">Device Information</p>
+              <h1 className="mt-1 truncate text-2xl font-semibold">{info.general.model}</h1>
+              <p className="mt-1.5 text-sm text-muted-foreground">
+                {info.general.manufacturer} &middot; {info.android.androidVersion} (API {info.android.apiLevel})
+              </p>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <InfoCard accent="violet" icon={<Smartphone className="h-5 w-5" aria-hidden="true" />} title="General">
+          <InfoRow label="Manufacturer" value={info.general.manufacturer} />
+          <InfoRow label="Brand" value={info.general.brand} />
+          <InfoRow label="Model" value={info.general.model} />
+          <InfoRow label="Device" value={info.general.device} />
+          <InfoRow label="Codename" value={info.general.codename} />
+          <InfoRow label="Board" value={info.general.board} />
+          <InfoRow label="Hardware" value={info.general.hardware} />
+          {info.general.imeis.length > 0 ? (
+            info.general.imeis.map((imei, i) => (
+              <InfoRow key={i} label={`IMEI ${i + 1}`} value={imei} />
+            ))
+          ) : (
+            <InfoRow label="IMEI" value="Unavailable" />
+          )}
+        </InfoCard>
+
+        <InfoCard accent="sky" icon={<MonitorCog className="h-5 w-5" aria-hidden="true" />} title="Android">
+          <InfoRow label="Version" value={info.android.androidVersion} />
+          <InfoRow label="API Level" value={info.android.apiLevel} />
+          <InfoRow label="Build Number" value={info.android.buildNumber} />
+          <InfoRow label="Build Fingerprint" value={info.android.buildFingerprint} />
+          <InfoRow label="Security Patch" value={info.android.securityPatch} />
+          <InfoRow label="Kernel" value={info.android.kernelVersion} />
+        </InfoCard>
+
+        <InfoCard accent="emerald" icon={<Microchip className="h-5 w-5" aria-hidden="true" />} title="CPU">
+          <InfoRow label="Architecture" value={info.cpu.architecture} />
+          <InfoRow label="Supported ABIs" value={info.cpu.supportedAbis.join(", ")} />
+        </InfoCard>
+
+        <InfoCard accent="amber" icon={<MemoryStick className="h-5 w-5" aria-hidden="true" />} title="RAM">
+          {info.ram ? (
+            <>
+              <InfoRow label="Total" value={formatBytes(info.ram.totalBytes)} />
+              <InfoRow label="Available" value={formatBytes(info.ram.availableBytes)} />
+              <div className="mt-2">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Usage</span>
+                  <span>{ramUsagePercent(info)}%</span>
+                </div>
+                <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className={cn(
+                      "h-full rounded-full transition-all",
+                      ramUsagePercent(info)! > 80 ? "bg-destructive" : "bg-amber-500",
+                    )}
+                    style={{ width: `${ramUsagePercent(info)}%` }}
+                  />
+                </div>
+              </div>
+            </>
+          ) : (
+            <InfoRow label="Available" value="Unavailable" />
+          )}
+        </InfoCard>
+
+        <InfoCard accent="violet" icon={<HardDrive className="h-5 w-5" aria-hidden="true" />} title="Storage">
+          {info.storage ? (
+            <>
+              <InfoRow label="Total" value={formatBytes(info.storage.totalBytes)} />
+              <InfoRow label="Available" value={formatBytes(info.storage.availableBytes)} />
+              <div className="mt-2">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Usage</span>
+                  <span>{storageUsagePercent(info)}%</span>
+                </div>
+                <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className={cn(
+                      "h-full rounded-full transition-all",
+                      storageUsagePercent(info)! > 85 ? "bg-destructive" : "bg-violet-500",
+                    )}
+                    style={{ width: `${storageUsagePercent(info)}%` }}
+                  />
+                </div>
+              </div>
+            </>
+          ) : (
+            <InfoRow label="Available" value="Unavailable" />
+          )}
+        </InfoCard>
+
+        <InfoCard accent="amber" icon={<BatteryCharging className="h-5 w-5" aria-hidden="true" />} title="Battery">
+          <InfoRow
+            label="Level"
+            value={info.battery.levelPercent === null ? "Unavailable" : `${info.battery.levelPercent}%`}
+          />
+          <InfoRow label="Status" value={nullableValue(info.battery.status)} />
+          <InfoRow label="Health" value={nullableValue(info.battery.health)} />
+          <InfoRow
+            label="Temperature"
+            value={info.battery.temperatureCelsius === null ? "Unavailable" : `${info.battery.temperatureCelsius.toFixed(1)}°C`}
+          />
+          <InfoRow
+            label="Voltage"
+            value={info.battery.voltageMillivolts === null ? "Unavailable" : `${info.battery.voltageMillivolts} mV`}
+          />
+          <div className="mt-2">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className={cn(
+                  "h-full rounded-full transition-all",
+                  isCharging(info) ? "bg-amber-500" : batteryLevel(info) < 20 ? "bg-destructive" : "bg-amber-500",
+                )}
+                style={{ width: `${batteryLevel(info)}%` }}
+              />
+            </div>
+          </div>
+        </InfoCard>
+
+        <InfoCard accent="sky" icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />} title="Security" className="md:col-span-2 xl:col-span-1">
+          <InfoRow label="SELinux" value={info.security.selinuxStatus} />
+          <InfoRow label="Root Status" value={labelRootStatus(info.security.rootStatus)} />
+          <InfoRow label="Bootloader" value={labelBootloaderStatus(info.security.bootloaderStatus)} />
+        </InfoCard>
       </section>
     </div>
   );

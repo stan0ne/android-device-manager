@@ -9,6 +9,7 @@ export type GeneralInfo = {
   codename: string;
   board: string;
   hardware: string;
+  imeis: string[];
 };
 
 export type AndroidInfo = {

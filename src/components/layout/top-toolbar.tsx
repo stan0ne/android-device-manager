@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent, type ReactElement } from "react";
-import { Moon, PlugZap, RefreshCw, RotateCcw, Sun, X } from "lucide-react";
+import { Moon, PlugZap, RefreshCw, RotateCcw, Sun, Wifi, WifiOff, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/common/notification-bell";
 import { useAdbStore } from "@/stores/adb-store";
 import { useUiStore } from "@/stores/ui-store";
+import { cn } from "@/utils/cn";
 import type { AdbConnectionStatus, AdbState } from "@/types/adb";
 
 type BadgeTone = "neutral" | "success" | "warning";
@@ -19,25 +20,15 @@ const statusLabels: Record<AdbConnectionStatus, string> = {
 };
 
 function toneForStatus(status: AdbConnectionStatus | null): BadgeTone {
-  if (status === "connected") {
-    return "success";
-  }
-
-  if (status === "adb_not_found" || status === "unauthorized" || status === "offline") {
-    return "warning";
-  }
-
+  if (status === "connected") return "success";
+  if (status === "adb_not_found" || status === "unauthorized" || status === "offline") return "warning";
   return "neutral";
 }
 
 function labelForState(state: AdbState | null): string {
-  if (state === null) {
-    return "ADB state is loading.";
-  }
-
+  if (state === null) return "ADB state is loading.";
   const executablePath: string = state.executable?.path ?? "ADB path not resolved";
   const versionLine: string = state.version?.versionLine ?? "version unavailable";
-
   return `${state.message} ${versionLine}. ${executablePath}`;
 }
 
@@ -64,24 +55,30 @@ export function TopToolbar(): ReactElement {
 
   const submitPath = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-
-    if (pathInput.trim().length === 0) {
-      return;
-    }
-
+    if (pathInput.trim().length === 0) return;
     void setCustomPath(pathInput.trim());
   };
+
+  const isOnline: boolean = status === "connected";
 
   return (
     <header className="flex min-h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-4 py-2">
       <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div
+          className={cn(
+            "flex h-7 w-7 items-center justify-center rounded-lg",
+            isOnline ? "bg-secondary/10 text-secondary" : "bg-muted text-muted-foreground",
+          )}
+        >
+          {isOnline ? <Wifi className="h-3.5 w-3.5" aria-hidden="true" /> : <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />}
+        </div>
         <Badge tone={toneForStatus(status)}>{isLoading ? "Checking" : statusLabel}</Badge>
         <span className="truncate text-sm text-muted-foreground">{description}</span>
       </div>
       <form className="hidden min-w-[360px] max-w-[520px] flex-1 items-center gap-2 lg:flex" onSubmit={submitPath}>
         <input
           aria-label="Custom ADB executable path"
-          className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-ring"
           onChange={(event) => setPathInput(event.target.value)}
           placeholder="Custom ADB path"
           type="text"
@@ -95,7 +92,7 @@ export function TopToolbar(): ReactElement {
           <X className="h-4 w-4" aria-hidden="true" />
         </Button>
       </form>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1">
         <Button asChild={false} aria-label="Reconnect device" disabled={isLoading} onClick={() => void reconnect()} size="icon" type="button" variant="outline">
           <RotateCcw className="h-4 w-4" aria-hidden="true" />
         </Button>

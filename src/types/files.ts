@@ -26,6 +26,7 @@ export type FileProgress = {
 };
 
 export type FileNotify = {
+  id: number;
   level: "success" | "error" | "info";
   message: string;
 };
