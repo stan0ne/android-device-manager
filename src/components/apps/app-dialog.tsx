@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from "react";
-import { Ban, Download, Trash2, Zap, Smartphone, X } from "lucide-react";
+import { Ban, Eraser, Trash2, Zap, Smartphone, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -73,26 +73,30 @@ export function AppDialog(props: AppDialogProps): ReactElement | null {
               onClick={() => runAction("enable")}
             />
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-col gap-2">
             <ActionButton
               action="force_stop"
               icon={<Zap className="h-4 w-4" aria-hidden="true" />}
               label="Force stop"
               onClick={() => runAction("force_stop")}
             />
-            <ActionButton
-              action="clear_cache"
-              icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-              label="Clear cache"
-              onClick={() => runAction("clear_cache")}
-            />
+            <div className="grid grid-cols-2 gap-2">
+              <ActionButton
+                action="clear_cache"
+                destructive
+                icon={<Eraser className="h-4 w-4" aria-hidden="true" />}
+                label="Clear cache"
+                onClick={() => runAction("clear_cache")}
+              />
+              <ActionButton
+                action="clear_data"
+                destructive
+                icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                label="Clear data"
+                onClick={() => setConfirmAction("clear_data")}
+              />
+            </div>
           </div>
-          <ActionButton
-            action="reinstall"
-            icon={<Download className="h-4 w-4" aria-hidden="true" />}
-            label="Reinstall existing package"
-            onClick={() => setConfirmAction("reinstall")}
-          />
           <ActionButton
             action="uninstall"
             destructive
@@ -105,7 +109,7 @@ export function AppDialog(props: AppDialogProps): ReactElement | null {
         <ConfirmDialog
           cancelLabel="Cancel"
           description={confirmDescription(confirmAction)}
-          destructive={confirmAction === "uninstall" || confirmAction === "disable"}
+          destructive={confirmAction === "uninstall" || confirmAction === "disable" || confirmAction === "clear_data"}
           confirmLabel={confirmLabel(confirmAction)}
           onCancel={() => setConfirmAction(null)}
           onConfirm={() => {
@@ -149,8 +153,8 @@ function confirmTitle(action: AppAction | null): string {
       return "Disable application?";
     case "uninstall":
       return "Uninstall application?";
-    case "reinstall":
-      return "Reinstall application?";
+    case "clear_data":
+      return "Clear all data?";
     default:
       return "Confirm";
   }
@@ -162,8 +166,8 @@ function confirmDescription(action: AppAction | null): string {
       return "The application will be disabled and its launcher icon hidden until re-enabled.";
     case "uninstall":
       return "The application will be uninstalled for the current user. This cannot be undone from this panel.";
-    case "reinstall":
-      return "The existing APK will be pulled from the device and reinstalled, keeping its data.";
+    case "clear_data":
+      return "All app data, accounts, login sessions, and local storage will be permanently deleted. Cache will also be cleared. This cannot be undone.";
     default:
       return "";
   }
@@ -175,8 +179,8 @@ function confirmLabel(action: AppAction | null): string {
       return "Disable";
     case "uninstall":
       return "Uninstall";
-    case "reinstall":
-      return "Reinstall";
+    case "clear_data":
+      return "Clear data";
     default:
       return "Confirm";
   }

@@ -43,8 +43,8 @@ export type AppAction =
   | "disable"
   | "force_stop"
   | "clear_cache"
-  | "uninstall"
-  | "reinstall";
+  | "clear_data"
+  | "uninstall";
 
 export type AppLabelUpdate = {
   packageName: string;

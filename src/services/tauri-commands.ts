@@ -104,12 +104,12 @@ export async function clearAppCache(packageName: string): Promise<void> {
   return invokeCommand<void>("clear_app_cache", { package: packageName });
 }
 
-export async function uninstallApp(packageName: string): Promise<void> {
-  return invokeCommand<void>("uninstall_app", { package: packageName });
+export async function clearAppData(packageName: string): Promise<void> {
+  return invokeCommand<void>("clear_app_data", { package: packageName });
 }
 
-export async function reinstallApp(packageName: string): Promise<void> {
-  return invokeCommand<void>("reinstall_app", { package: packageName });
+export async function uninstallApp(packageName: string): Promise<void> {
+  return invokeCommand<void>("uninstall_app", { package: packageName });
 }
 
 export function onAppProgress(callback: (event: AppProgress) => void): Promise<UnlistenFn> {

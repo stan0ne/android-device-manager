@@ -1,9 +1,9 @@
 import { create } from "zustand";
 import {
   clearAppCache,
+  clearAppData,
   forceStopApp,
   listInstalledApps,
-  reinstallApp,
   setAppEnabled,
   uninstallApp,
 } from "@/services/tauri-commands";
@@ -87,6 +87,10 @@ export const useAppsStore = create<AppsStore>((set, get) => ({
           await clearAppCache(packageName);
           get().pushNotification({ level: "success", message: `${packageName} cache cleared` });
           break;
+        case "clear_data":
+          await clearAppData(packageName);
+          get().pushNotification({ level: "success", message: `${packageName} data cleared` });
+          break;
         case "uninstall": {
           await uninstallApp(packageName);
           set((state) => ({
@@ -97,10 +101,6 @@ export const useAppsStore = create<AppsStore>((set, get) => ({
           get().pushNotification({ level: "success", message: `${packageName} uninstalled` });
           break;
         }
-        case "reinstall":
-          await reinstallApp(packageName);
-          get().pushNotification({ level: "success", message: `${packageName} reinstalled` });
-          break;
       }
 
       if (action !== "uninstall" && get().selectedPackage === packageName) {

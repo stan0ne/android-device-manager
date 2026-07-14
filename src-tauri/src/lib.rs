@@ -23,6 +23,7 @@ pub fn run() {
             commands::set_app_enabled,
             commands::force_stop_app,
             commands::clear_app_cache,
+            commands::clear_app_data,
             commands::uninstall_app,
             commands::reinstall_app,
             commands::file_manager_state,

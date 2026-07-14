@@ -10,7 +10,7 @@ type SummaryCardProps = {
 
 export function SummaryCard(props: SummaryCardProps): ReactElement {
   return (
-    <Card className="flex min-h-28 items-start gap-4 p-4">
+    <Card className="flex min-h-28 items-center gap-4 p-4">
       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary dark:bg-primary/20">
         {props.icon}
       </div>

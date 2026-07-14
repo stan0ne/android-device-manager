@@ -227,18 +227,18 @@ impl AdbClient {
         runner.clear_cache(app, &executable, &device, &package).await
     }
 
+    pub async fn clear_app_data(&self, app: &AppHandle, package: String) -> Result<(), AppError> {
+        let (executable, device) = self.resolve_target(app).await?;
+        let runner: AppActionRunner = AppActionRunner::new(self.command_runner());
+
+        runner.clear_data(app, &executable, &device, &package).await
+    }
+
     pub async fn uninstall_app(&self, app: &AppHandle, package: String) -> Result<(), AppError> {
         let (executable, device) = self.resolve_target(app).await?;
         let runner: AppActionRunner = AppActionRunner::new(self.command_runner());
 
         runner.uninstall(app, &executable, &device, &package).await
-    }
-
-    pub async fn reinstall_app(&self, app: &AppHandle, package: String) -> Result<(), AppError> {
-        let (executable, device) = self.resolve_target(app).await?;
-        let runner: AppActionRunner = AppActionRunner::new(self.command_runner());
-
-        runner.reinstall(app, &executable, &device, &package).await
     }
 
     pub async fn file_manager_state(&self, app: &AppHandle) -> Result<FileManagerState, AppError> {

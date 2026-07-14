@@ -132,11 +132,7 @@ impl<'a> DeviceInfoReader<'a> {
             .map(|output| output.trim().to_string())
             .unwrap_or_else(|_| "Unknown".to_string());
         let root_status: RootStatus = self.detect_root(executable, &device.serial_number).await?;
-        let imeis: Vec<String> = self
-            .shell(executable, &device.serial_number, "dumpsys iphonesubinfo")
-            .await
-            .map(|output| parse_imeis(&output))
-            .unwrap_or_default();
+        let imeis: Vec<String> = self.read_imeis(executable, &device.serial_number).await;
 
         Ok(DeviceInfo {
             general: GeneralInfo {
@@ -200,6 +196,79 @@ impl<'a> DeviceInfoReader<'a> {
         let output: CommandOutput = self.runner.run(&executable.path, &args).await?;
 
         Ok(output.stdout)
+    }
+
+    async fn shell_allow_failure(
+        &self,
+        executable: &AdbExecutable,
+        serial_number: &str,
+        command: &str,
+    ) -> Option<String> {
+        let args: Vec<String> = shell_args(serial_number, command);
+        self.runner
+            .run_allow_failure(&executable.path, &args)
+            .await
+            .ok()
+            .map(|output| output.stdout)
+    }
+
+    async fn read_imeis(
+        &self,
+        executable: &AdbExecutable,
+        serial_number: &str,
+    ) -> Vec<String> {
+        let mut imeis: Vec<String> = Vec::new();
+
+        if let Some(output) = self
+            .shell_allow_failure(executable, serial_number, "dumpsys iphonesubinfo")
+            .await
+        {
+            let parsed = parse_dumpsys_imeis(&output);
+            if !parsed.is_empty() {
+                imeis = parsed;
+            }
+        }
+
+        if imeis.is_empty() {
+            if let Some(output) = self
+                .shell_allow_failure(executable, serial_number, "service call iphonesubinfo 1")
+                .await
+            {
+                if let Some(imei) = parse_service_call_imei(&output) {
+                    imeis.push(imei);
+                }
+            }
+            if let Some(output) = self
+                .shell_allow_failure(executable, serial_number, "service call iphonesubinfo 2")
+                .await
+            {
+                if let Some(imei) = parse_service_call_imei(&output) {
+                    imeis.push(imei);
+                }
+            }
+        }
+
+        if imeis.is_empty() {
+            for key in &[
+                "ro.ril.miui.imei0",
+                "ro.ril.miui.imei1",
+                "persist.radio.imei1",
+                "persist.radio.imei2",
+            ] {
+                if let Some(output) = self
+                    .shell_allow_failure(executable, serial_number, &format!("getprop {}", key))
+                    .await
+                {
+                    let value = output.trim().to_string();
+                    if value.len() >= 14 && value.chars().all(|c| c.is_ascii_digit()) && value != "0"
+                    {
+                        imeis.push(value);
+                    }
+                }
+            }
+        }
+
+        imeis
     }
 }
 
@@ -326,27 +395,70 @@ fn parse_bootloader_status(props: &HashMap<String, String>) -> BootloaderStatus 
     }
 }
 
-fn parse_imeis(output: &str) -> Vec<String> {
+fn parse_dumpsys_imeis(output: &str) -> Vec<String> {
     output
         .lines()
         .filter_map(|line| {
             let trimmed = line.trim();
-            if trimmed.len() < 15 {
-                return None;
-            }
 
             if !trimmed.to_ascii_lowercase().contains("imei") {
                 return None;
             }
 
-            let value = trimmed.split(':').nth(1)?.trim();
-            if value.is_empty() || !value.chars().all(|c| c.is_ascii_digit()) {
+            let value = trimmed.split(':').nth(1)?;
+            let digits: String = value.chars().filter(|c| c.is_ascii_digit()).collect();
+
+            if digits.len() < 14 {
                 return None;
             }
 
-            Some(value.to_string())
+            Some(digits)
         })
         .collect()
+}
+
+fn parse_service_call_imei(output: &str) -> Option<String> {
+    let hex_words: Vec<&str> = output
+        .lines()
+        .filter_map(|line| {
+            let trimmed = line.trim();
+            if !trimmed.starts_with("0x") {
+                return None;
+            }
+            let colon_pos = trimmed.find(':')?;
+            let before_quote = trimmed[colon_pos + 2..].split('\'').next()?;
+            Some(before_quote)
+        })
+        .flat_map(|part| part.split_whitespace())
+        .collect();
+
+    let mut imei = String::new();
+
+    for word in &hex_words {
+        if word.len() != 8 {
+            continue;
+        }
+        let value = match u32::from_str_radix(word, 16) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        let bytes = value.to_le_bytes();
+        let code1 = u16::from_le_bytes([bytes[0], bytes[1]]);
+        let code2 = u16::from_le_bytes([bytes[2], bytes[3]]);
+
+        for code in [code1, code2] {
+            if code == 0 {
+                return if imei.len() >= 14 { Some(imei) } else { None };
+            }
+            if let Some(ch) = char::from_u32(code as u32) {
+                if ch.is_ascii_digit() {
+                    imei.push(ch);
+                }
+            }
+        }
+    }
+
+    if imei.len() >= 14 { Some(imei) } else { None }
 }
 
 fn parse_storage_info(output: &str) -> Option<StorageInfo> {

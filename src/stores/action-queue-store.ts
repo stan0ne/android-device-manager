@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import {
   clearAppCache,
+  clearAppData,
   forceStopApp,
-  reinstallApp,
   setAppEnabled,
   uninstallApp,
 } from "@/services/tauri-commands";
@@ -83,6 +83,9 @@ async function processQueue(): Promise<void> {
       case "clear_cache":
         await clearAppCache(pending.packageName);
         break;
+      case "clear_data":
+        await clearAppData(pending.packageName);
+        break;
       case "uninstall": {
         await uninstallApp(pending.packageName);
         const store = useAppsStore.getState();
@@ -95,9 +98,6 @@ async function processQueue(): Promise<void> {
         });
         break;
       }
-      case "reinstall":
-        await reinstallApp(pending.packageName);
-        break;
     }
 
     useActionQueueStore.setState((state) => ({
@@ -166,9 +166,9 @@ function actionPastLabel(action: AppAction): string {
       return "stopped";
     case "clear_cache":
       return "cache cleared";
+    case "clear_data":
+      return "data cleared";
     case "uninstall":
       return "uninstalled";
-    case "reinstall":
-      return "reinstalled";
   }
 }

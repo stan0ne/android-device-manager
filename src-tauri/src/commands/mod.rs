@@ -102,15 +102,16 @@ pub async fn clear_app_cache(app: AppHandle, package: String) -> Result<(), AppE
 }
 
 #[tauri::command]
+pub async fn clear_app_data(app: AppHandle, package: String) -> Result<(), AppError> {
+    AdbClient::new().clear_app_data(&app, package).await
+}
+
+#[tauri::command]
 pub async fn uninstall_app(app: AppHandle, package: String) -> Result<(), AppError> {
     AdbClient::new().uninstall_app(&app, package).await
 }
 
 #[tauri::command]
-pub async fn reinstall_app(app: AppHandle, package: String) -> Result<(), AppError> {
-    AdbClient::new().reinstall_app(&app, package).await
-}
-
 #[tauri::command]
 pub async fn file_manager_state(app: AppHandle) -> Result<FileManagerState, AppError> {
     AdbClient::new().file_manager_state(&app).await

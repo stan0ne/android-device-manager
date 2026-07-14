@@ -38,6 +38,51 @@ impl<'a> AppActionRunner<'a> {
         Ok(output.stdout)
     }
 
+    async fn run_pm_clear(
+        &self,
+        executable: &AdbExecutable,
+        device: &AdbDevice,
+        package: &str,
+        flag: &str,
+    ) -> Result<(), AppError> {
+        let command: String = if flag.is_empty() {
+            format!("pm clear {package}")
+        } else {
+            format!("pm clear {flag} {package}")
+        };
+        let args: Vec<String> = shell_command(&device.serial_number, &command);
+        let output = self.runner.run_allow_failure(&executable.path, &args).await?;
+        let combined = format!("{}\n{}", output.stdout, output.stderr);
+
+        if combined.contains("SecurityException") || combined.contains("Security exception") {
+            return Err(AppError::AdbCommandFailed {
+                message: format!("MIUI blocks this action: shell user lacks CLEAR_APP_USER_DATA permission for {package}"),
+                context: crate::errors::CommandContext {
+                    program: executable.path.clone(),
+                    args: args.clone(),
+                },
+                status_code: output.status_code,
+                stdout: output.stdout,
+                stderr: output.stderr,
+            });
+        }
+
+        if output.status_code != Some(0) {
+            return Err(AppError::AdbCommandFailed {
+                message: format!("Failed to clear data for {package}"),
+                context: crate::errors::CommandContext {
+                    program: executable.path.clone(),
+                    args: args.clone(),
+                },
+                status_code: output.status_code,
+                stdout: output.stdout,
+                stderr: output.stderr,
+            });
+        }
+
+        Ok(())
+    }
+
     pub async fn set_enabled(
         &self,
         app: &tauri::AppHandle,
@@ -78,6 +123,18 @@ impl<'a> AppActionRunner<'a> {
         Ok(())
     }
 
+    pub async fn clear_data(
+        &self,
+        app: &tauri::AppHandle,
+        executable: &AdbExecutable,
+        device: &AdbDevice,
+        package: &str,
+    ) -> Result<(), AppError> {
+        self.run_pm_clear(executable, device, package, "").await?;
+        notify(app, "success", &format!("Cleared all data for {package}"));
+        Ok(())
+    }
+
     pub async fn clear_cache(
         &self,
         app: &tauri::AppHandle,
@@ -85,10 +142,8 @@ impl<'a> AppActionRunner<'a> {
         device: &AdbDevice,
         package: &str,
     ) -> Result<(), AppError> {
-        // `pm clear` removes the app's user data, which includes its cache.
-        self.run_shell(executable, device, &format!("pm clear {package}"))
-            .await?;
-        notify(app, "success", &format!("Cleared data and cache for {package}"));
+        self.run_pm_clear(executable, device, package, "--cache-only").await?;
+        notify(app, "success", &format!("Cleared cache for {package}"));
         Ok(())
     }
 
@@ -105,67 +160,7 @@ impl<'a> AppActionRunner<'a> {
         Ok(())
     }
 
-    pub async fn reinstall(
-        &self,
-        app: &tauri::AppHandle,
-        executable: &AdbExecutable,
-        device: &AdbDevice,
-        package: &str,
-    ) -> Result<(), AppError> {
-        notify(app, "info", &format!("Reinstalling {package}..."));
-        emit_progress(app, "Resolving APK path", 0, 3);
-
-        let path_output: String = self.shell_capture(executable, device, &format!("pm path {package}")).await?;
-        let apk_path: String = parse_pm_path(&path_output).ok_or_else(|| AppError::Parse {
-            message: format!("Could not resolve the APK path for {package}."),
-            command_output: path_output,
-        })?;
-
-        emit_progress(app, "Pulling APK from device", 1, 3);
-        let tmp_path: std::path::PathBuf =
-            std::env::temp_dir().join(format!("android_app_wiz_{}.apk", sanitize(package)));
-
-        let pull_args: Vec<String> = device_prefix(&device.serial_number)
-            .into_iter()
-            .chain([
-                "pull".to_string(),
-                apk_path.clone(),
-                tmp_path.to_string_lossy().to_string(),
-            ])
-            .collect();
-
-        self.runner.run(&executable.path, &pull_args).await.map_err(|error| {
-            AppError::Parse {
-                message: format!("Could not pull the APK for {package}. System apps may require root."),
-                command_output: error.to_string(),
-            }
-        })?;
-
-        emit_progress(app, "Installing package", 2, 3);
-        let install_args: Vec<String> = device_prefix(&device.serial_number)
-            .into_iter()
-            .chain([
-                "install".to_string(),
-                "-r".to_string(),
-                "-t".to_string(),
-                tmp_path.to_string_lossy().to_string(),
-            ])
-            .collect();
-
-        let result = self.runner.run(&executable.path, &install_args).await;
-        let _ = std::fs::remove_file(&tmp_path);
-
-        result?;
-
-        emit_progress(app, "Ready", 3, 3);
-        finish_progress(app);
-        notify(app, "success", &format!("Reinstalled {package}"));
-        Ok(())
     }
-}
-
-fn sanitize(package: &str) -> String {
-    package.replace(['/', '\\', ':', ' '], "_")
 }
 
 fn notify(app: &tauri::AppHandle, level: &str, message: &str) {
