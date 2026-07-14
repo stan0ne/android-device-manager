@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.2.0] — 2026-07-14
+## [1.0.0] — 2026-07-14
 
 ### Added
 - **IMEI support** — Device Info General section now shows IMEI numbers. Fetches via three fallback methods: `dumpsys iphonesubinfo`, `service call iphonesubinfo` (hex dump UTF-16LE decoder), and MIUI `getprop ro.ril.miui.imei*`. Dual-SIM supported.
@@ -31,7 +31,7 @@
 ### Removed
 - **Reinstall button** — Removed from App dialog and all backend code. The feature (pull APK → reinstall) was unreliable, especially for system apps.
 
-## [0.1.0] — Initial Release
+## [0.1.0]
 
 - ADB connection management (auto-detect, custom path, reconnection)
 - Dashboard with device overview (battery, storage, RAM, bootloader, root)
