@@ -1,0 +1,42 @@
+# Changelog
+
+## [0.2.0] — 2026-07-14
+
+### Added
+- **IMEI support** — Device Info General section now shows IMEI numbers. Fetches via three fallback methods: `dumpsys iphonesubinfo`, `service call iphonesubinfo` (hex dump UTF-16LE decoder), and MIUI `getprop ro.ril.miui.imei*`. Dual-SIM supported.
+- **Clear Cache / Clear Data separation** — App dialog now has distinct "Clear cache" (`pm clear --cache-only`) and "Clear data" (`pm clear`) buttons. Clear cache is immediate; Clear data requires confirmation.
+- **SecurityException detection** — `pm clear` commands detect MIUI's permission block (SecurityException) and report it as an actionable error instead of silently succeeding.
+- **Device type detection** — Dashboard detects phone vs tablet via `ro.build.characteristics` / `ro.sf.lcd_density`, shows device-type icon.
+- **Accent-colored InfoCards** — `InfoCard` component accepts an `accent` prop (`violet`, `emerald`, `amber`, `sky`) for themed icon containers. Device Info page uses per-category accents.
+- **File manager root-error modal** — When file manager navigation fails, shows a modal overlay with a Back button instead of replacing the page content.
+
+### Changed
+- **UI modernization (17 components)** — Sidebar, Dashboard, Device Info, App Manager, File Manager, TopToolbar, and common components redesigned with:
+  - Color-coded icon containers matching sidebar page colors
+  - Gradient headers, rounded corners, consistent spacing
+  - Progress bars for RAM, Storage, Battery
+  - InfoCard/InfoRow components replacing raw markup
+- **Scroll fix (all pages)** — Dashboard, Device Info, App Manager, File Manager now use `h-full overflow-auto p-6` pattern for proper full-page scrolling.
+- **Sidebar icon colors** — Dashboard (sky), Device (violet), Apps (emerald), Files (amber).
+- **App Manager colors** — Toolbar, table fallback icons, and dialog header changed from primary-blue to emerald theme.
+- **SummaryCard** — Icons vertically centered within card (`items-start` → `items-center`).
+- **Dashboard device info cells** — Android/API/Serial values centered within their columns.
+
+### Fixed
+- **ADB uninstall** — Changed from `adb uninstall` to `pm uninstall --user 0` for system app compatibility.
+- **File manager navigation race condition** — `loadState()` now triggers only on `idle` status, preventing it from overwriting navigation target.
+- **File manager notification auto-dismiss** — Success/info notifications auto-dismiss after 4s.
+- **App label resolution** — Uses `dumpsys package` labels with `prettyPackageName()` fallback instead of unreliable APK pull.
+
+### Removed
+- **Reinstall button** — Removed from App dialog and all backend code. The feature (pull APK → reinstall) was unreliable, especially for system apps.
+
+## [0.1.0] — Initial Release
+
+- ADB connection management (auto-detect, custom path, reconnection)
+- Dashboard with device overview (battery, storage, RAM, bootloader, root)
+- App Manager (list, search, filter, sort, uninstall, disable/enable, force stop)
+- File Manager (browse, upload, download, delete, create directory)
+- Device Info (general, Android, CPU, RAM, storage, battery, security)
+- Queue system for batch app actions
+- Notification system for action results
