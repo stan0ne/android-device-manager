@@ -125,6 +125,7 @@ Proje bir **masaüstü uygulamasıdır** (Tauri v2 + Rust backend + React fronte
 - **Kod:** `apps/actions.rs::clear_cache` (satır 132).
 - `--cache-only` bayrağı standart AOSP’de her sürümde bulunmayabilir; bazı OEM’lerde farklı davranır. Yanlış sürümde komut ya hata verir ya da **yanlışlıkla tüm veriyi siler.**
 - **Aksiyon:** Her hedef sürümde komutun yardım çıktısı (`pm help` / deneme) ile desteklenip desteklenmediği **doğrulanmalı**; destek yoksa güvenli alternatif (ör. root varsa `rm -rf /data/data/<pkg>/cache`, yoksa özellik devre dışı).
+- **Gerçek cihaz gözlemi (joyeuse/Redmi Note 9 Pro, Android 12, root'suz):** shell kullanıcısı `pm clear` **ve** `pm clear --cache-only` için `CLEAR_APP_USER_DATA` iznine sahip değil → her ikisi de `SecurityException` döner. Yani bu cihazda cache/data temizleme root'suz **imkânsız**; capability tespiti bunu doğru yakalar (flag tanınıyor ama izin yok → `supports_cache_only_clear=false`, root yoksa UI pasif).
 
 ### F4 — Merkezi sürüm algılama / strateji katmanı yok 🔴 (kök neden)
 - API seviyesi okunuyor ama davranış dallanmasında kullanılmıyor. Her özellik tek sabit komut kullanıyor.

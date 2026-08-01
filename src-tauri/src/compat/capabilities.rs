@@ -197,6 +197,13 @@ fn cache_only_probe_accepted(combined: &str) -> Option<bool> {
         return Some(true);
     }
 
+    // `pm clear` parsed the flag but the shell user lacks CLEAR_APP_USER_DATA.
+    // The command is unusable without root, so report the capability as false
+    // (the UI will fall back to the root-only path when root is available).
+    if lower.contains("securityexception") || lower.contains("security exception") {
+        return Some(false);
+    }
+
     None
 }
 
@@ -355,6 +362,17 @@ mod tests {
     fn cache_only_probe_ambiguous_output_is_none() {
         assert_eq!(cache_only_probe_accepted(""), None);
         assert_eq!(cache_only_probe_accepted("Usage: pm clear <package>"), None);
+    }
+
+    #[test]
+    fn cache_only_probe_reports_security_exception_as_unsupported() {
+        // Android blocks `pm clear` for the shell user without root (Faz 6 fix).
+        assert_eq!(
+            cache_only_probe_accepted(
+                "Exception occurred while executing 'clear':\njava.lang.SecurityException: PID 622 does not have permission android.permission.CLEAR_APP_USER_DATA"
+            ),
+            Some(false)
+        );
     }
 }
 

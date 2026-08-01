@@ -33,7 +33,7 @@ export function AppDialog(props: AppDialogProps): ReactElement | null {
     capabilities.rootAvailable;
   const cacheClearHint = cacheClearable
     ? undefined
-    : `Cache clearing is not supported on this device (Android ${capabilities?.androidRelease ?? "unknown"}): pm clear --cache-only is unavailable and there is no root access.`;
+    : `Cache clearing is blocked on this device: Android ${capabilities?.androidRelease ?? "unknown"} (API ${capabilities?.apiLevel ?? "?"}) does not allow the shell user to run "pm clear" (CLEAR_APP_USER_DATA permission), and there is no root access.`;
 
   function runAction(action: AppAction): void {
     enqueue(action, app.packageName, app.appName);
