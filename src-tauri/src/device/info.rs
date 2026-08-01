@@ -146,11 +146,30 @@ impl<'a> DeviceInfoReader<'a> {
 
         Ok(DeviceInfo {
             general: GeneralInfo {
-                manufacturer: prop_or_unknown(&props, "ro.product.manufacturer"),
-                brand: prop_or_unknown(&props, "ro.product.brand"),
-                model: prop_or_unknown(&props, "ro.product.model"),
-                device: prop_or_unknown(&props, "ro.product.device"),
-                codename: prop_or_unknown(&props, "ro.build.version.codename"),
+                manufacturer: crate::device::real_product_value(
+                    &props,
+                    "ro.product.manufacturer",
+                    &[
+                        "ro.product.vendor.manufacturer",
+                        "ro.product.odm.manufacturer",
+                    ],
+                ),
+                brand: crate::device::real_product_value(
+                    &props,
+                    "ro.product.brand",
+                    &["ro.product.vendor.brand", "ro.product.odm.brand"],
+                ),
+                model: crate::device::real_product_value(
+                    &props,
+                    "ro.product.model",
+                    &["ro.product.vendor.model", "ro.product.odm.model"],
+                ),
+                device: crate::device::real_product_value(
+                    &props,
+                    "ro.product.device",
+                    &["ro.product.vendor.device", "ro.product.odm.device"],
+                ),
+                codename: crate::device::real_codename(&props),
                 board: prop_or_unknown(&props, "ro.product.board"),
                 hardware: prop_or_unknown(&props, "ro.hardware"),
                 imeis,

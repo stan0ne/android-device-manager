@@ -103,8 +103,19 @@ impl<'a> DashboardReader<'a> {
             .shell(executable, &device.serial_number, "dumpsys battery")
             .await?;
         let battery: BatterySummary = parse_battery_summary(&battery_output);
-        let manufacturer: String = prop_or_unknown(&props, "ro.product.manufacturer");
-        let model: String = prop_or_unknown(&props, "ro.product.model");
+        let manufacturer: String = crate::device::real_product_value(
+            &props,
+            "ro.product.manufacturer",
+            &[
+                "ro.product.vendor.manufacturer",
+                "ro.product.odm.manufacturer",
+            ],
+        );
+        let model: String = crate::device::real_product_value(
+            &props,
+            "ro.product.model",
+            &["ro.product.vendor.model", "ro.product.odm.model"],
+        );
         let device_type: String = detect_device_type(&props);
 
         Ok(DashboardSummary {
