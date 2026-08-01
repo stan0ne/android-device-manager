@@ -1,4 +1,4 @@
-use crate::adb::shell::shell_command;
+use crate::adb::shell::{shell_command, shell_quote};
 use crate::adb::types::{AdbDevice, AdbExecutable};
 use crate::files::parser::parse_ls_output;
 use crate::files::types::FileEntry;
@@ -26,7 +26,9 @@ impl<'a> FileBrowser<'a> {
         device: &AdbDevice,
         path: &str,
     ) -> Result<Vec<FileEntry>, crate::errors::AppError> {
-        let output: String = self.shell(executable, device, &format!("ls -laL {path}")).await?;
+        let output: String = self
+            .shell(executable, device, &format!("ls -laL {}", shell_quote(path)))
+            .await?;
         let mut entries: Vec<FileEntry> = parse_ls_output(&output);
 
         for entry in &mut entries {

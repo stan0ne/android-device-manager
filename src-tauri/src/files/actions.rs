@@ -1,4 +1,4 @@
-use crate::adb::shell::shell_command;
+use crate::adb::shell::{shell_command, shell_quote};
 use crate::adb::types::{AdbDevice, AdbExecutable};
 use crate::errors::AppError;
 use crate::files::types::{FileNotify, FileProgress};
@@ -32,7 +32,7 @@ impl<'a> FileActionRunner<'a> {
         device: &AdbDevice,
         path: &str,
     ) -> Result<(), AppError> {
-        self.run_shell(executable, device, &format!("mkdir -p {path}"))
+        self.run_shell(executable, device, &format!("mkdir -p {}", shell_quote(path)))
             .await?;
         notify(app, "success", &format!("Created {path}"));
         Ok(())
@@ -47,7 +47,7 @@ impl<'a> FileActionRunner<'a> {
     ) -> Result<(), AppError> {
         // `rm -rf` removes both files and directories. The frontend restricts
         // deletes to accessible storage when the device is not rooted.
-        self.run_shell(executable, device, &format!("rm -rf {path}"))
+        self.run_shell(executable, device, &format!("rm -rf {}", shell_quote(path)))
             .await?;
         notify(app, "success", &format!("Deleted {path}"));
         Ok(())

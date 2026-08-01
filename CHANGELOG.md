@@ -38,6 +38,7 @@
   - **`supports_cache_only_clear` tespit düzeltmesi:** `pm help` metin taraması yerine var olmayan paketle zararsız runtime probe (`pm clear --cache-only com.android.doesnotexist.cacheprobe`) — flag tanınıyorsa “not found”, tanınmıyorsa “Unknown option”. `pm help` bazı sürümlerde bayrağı listelemediği için önceki tarama yanlış `false` dönüp “Clear cache” özelliğini gizliyordu.
 - **Faz 3 fix — MIUI getprop IMEI fallback'i:** `read_imeis` API 29+ & root'suzda tüm komutları atlıyordu; root gerektirmeyen OEM prop'ları (`ro.ril.miui.imei0/1`, `persist.radio.imei1/2`, `ro.vendor.ril.imei`) her sürümde çalıştırılır hale getirildi (yalnızca shell binder/dumpsys kısıtı korunuyor). `imei_readable` capability'si de getprop kaynağı varlığını dikkate alıyor.
 - **Faz 6 fix — “Clear cache” butonu her zaman aktif:** capability `supports_cache_only_clear` artık butonu devre dışı bırakmıyor; yalnızca tooltip olarak bilgi veriyor (root'suz MIUI gibi cihazlarda `pm clear` engelliyse gerçek SecurityException hatası gösterilir). Sorunsuz sürüm (`0dbe440`) davranışına dönüldü.
+- **File manager — boşluklu/özel karakterli dosya yolları fix'i:** shell komutlarına gömülen path'ler (`ls -laL`, `rm -rf`, `mkdir -p`) artık `shell_quote` ile tırnaklanıyor. Önceden boşluklu dosya adları (`install Memz.exe.exe` gibi) komutta iki ayrı argüman sanılıp silinemiyordu; `.apk` gibi boşluksuz adlar çalışıyordu.
 - compat modülü için birim testler (API seviyesi eşlemesi, strateji sıralaması, getprop/storage parser'ları).
 
 ### Changed

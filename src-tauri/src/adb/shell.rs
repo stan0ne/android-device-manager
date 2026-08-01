@@ -14,3 +14,33 @@ pub fn shell_command(serial_number: &str, command: &str) -> Vec<String> {
     args.push(command.to_string());
     args
 }
+
+/// Quote a path so it survives a shell round-trip when embedded in a command
+/// string (spaces, quotes, globs, `$`…). POSIX single quotes handle everything
+/// except a literal `'`, which is closed, escaped, and reopened.
+pub fn shell_quote(path: &str) -> String {
+    format!("'{}'", path.replace('\'', "'\\''"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shell_quote;
+
+    #[test]
+    fn quotes_plain_path() {
+        assert_eq!(shell_quote("/sdcard/Download"), "'/sdcard/Download'");
+    }
+
+    #[test]
+    fn quotes_path_with_spaces() {
+        assert_eq!(
+            shell_quote("/sdcard/Download/install Memz.exe.exe"),
+            "'/sdcard/Download/install Memz.exe.exe'"
+        );
+    }
+
+    #[test]
+    fn escapes_single_quotes() {
+        assert_eq!(shell_quote("/sdcard/it's"), "'/sdcard/it'\\''s'");
+    }
+}
