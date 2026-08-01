@@ -228,9 +228,9 @@ impl LabelStrategy {
 - [ ] Fixture testleri (7/9/10/11/12 dumpsys çıktıları).
 
 ### Faz 2 — `pm` komutları (uygulama aksiyonları)
-- [ ] **F3 doğrulama:** her sürümde `pm clear --cache-only` destek kontrolü; `supports_cache_only_clear` capability’sini doldur.
-- [ ] Destek yoksa güvenli alternatif: root varsa `rm -rf /data/data/<pkg>/cache*`; yoksa özelliği capability ile gizle.
-- [ ] `pm enable/disable-user/uninstall --user 0` ve `am force-stop` — sürüm 7+ tutarlı; yalnızca hata çıktılarını capability bağlamında iyileştir.
+- [x] **F3 doğrulama:** her sürümde `pm clear --cache-only` destek kontrolü; `supports_cache_only_clear` capability’sini doldur. *(Faz 0’da `pm help` runtime yoklaması ile uygulandı.)*
+- [x] Destek yoksa güvenli alternatif: root varsa `rm -rf /data/data/<pkg>/cache*`; yoksa özelliği capability ile gizle. *(Backend: `clear_cache` capability’ye göre `--cache-only` → root fallback → açık hata. Frontend: `supports_cache_only_clear=false` + root yoksa “Clear cache” butonu gizli.)*
+- [x] `pm enable/disable-user/uninstall --user 0` ve `am force-stop` — sürüm 7+ tutarlı; yalnızca hata çıktılarını capability bağlamında iyileştir. *(`--user 0` API 24+ destekli, kod değişikliği gerekmez; hata mesajı iyileştirmesi Faz 6’ya bırakıldı.)*
 
 ### Faz 3 — IMEI (sürüm + root stratejisi)
 - [ ] API < 29: mevcut 3 fallback korunur.

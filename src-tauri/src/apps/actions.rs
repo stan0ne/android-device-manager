@@ -2,6 +2,7 @@ use tauri::Emitter;
 
 use crate::adb::shell::shell_command;
 use crate::adb::types::{AdbDevice, AdbExecutable};
+use crate::compat::capabilities::DeviceCapabilities;
 use crate::errors::AppError;
 use crate::utils::command_runner::CommandRunner;
 
@@ -129,9 +130,40 @@ impl<'a> AppActionRunner<'a> {
         device: &AdbDevice,
         package: &str,
     ) -> Result<(), AppError> {
-        self.run_pm_clear(executable, device, package, "--cache-only").await?;
-        notify(app, "success", &format!("Cleared cache for {package}"));
-        Ok(())
+        let capabilities: DeviceCapabilities =
+            DeviceCapabilities::detect(self.runner, executable, device).await?;
+
+        if capabilities.supports_cache_only_clear {
+            self.run_pm_clear(executable, device, package, "--cache-only")
+                .await?;
+            notify(app, "success", &format!("Cleared cache for {package}"));
+            return Ok(());
+        }
+
+        if capabilities.root_available {
+            // Safe alternative when `pm clear --cache-only` is unavailable:
+            // remove only the cache directory (never the whole data dir).
+            let command: String = format!("su -c rm -rf /data/data/{package}/cache");
+            self.run_shell(executable, device, &command).await?;
+            notify(app, "success", &format!("Cleared cache for {package}"));
+            return Ok(());
+        }
+
+        Err(AppError::AdbCommandFailed {
+            message: format!(
+                "Cache clearing is not supported on this device (pm clear --cache-only unavailable and no root access)."
+            ),
+            context: crate::errors::CommandContext {
+                program: executable.path.clone(),
+                args: shell_command(
+                    &device.serial_number,
+                    &format!("pm clear --cache-only {package}"),
+                ),
+            },
+            status_code: None,
+            stdout: String::new(),
+            stderr: String::new(),
+        })
     }
 
     pub async fn uninstall(

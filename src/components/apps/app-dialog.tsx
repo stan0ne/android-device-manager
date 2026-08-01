@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { useActionQueueStore } from "@/stores/action-queue-store";
+import { useAdbStore } from "@/stores/adb-store";
 import { prettyPackageName } from "@/utils/formatting";
 import type { AppAction, InstalledApp } from "@/types/apps";
 
@@ -16,12 +17,20 @@ type AppDialogProps = {
 export function AppDialog(props: AppDialogProps): ReactElement | null {
   const [confirmAction, setConfirmAction] = useState<AppAction | null>(null);
   const enqueue = useActionQueueStore((state) => state.enqueue);
+  const capabilities = useAdbStore((state) => state.capabilities);
 
   if (props.app === null) {
     return null;
   }
 
   const app: InstalledApp = props.app;
+
+  // `pm clear --cache-only` is not available everywhere (Faz 2): hide the
+  // action when it is unsupported and the device has no root fallback.
+  const cacheClearable =
+    capabilities === null ||
+    capabilities.supportsCacheOnlyClear ||
+    capabilities.rootAvailable;
 
   function runAction(action: AppAction): void {
     enqueue(action, app.packageName, app.appName);
@@ -81,13 +90,15 @@ export function AppDialog(props: AppDialogProps): ReactElement | null {
               onClick={() => runAction("force_stop")}
             />
             <div className="grid grid-cols-2 gap-2">
-              <ActionButton
-                action="clear_cache"
-                destructive
-                icon={<Eraser className="h-4 w-4" aria-hidden="true" />}
-                label="Clear cache"
-                onClick={() => runAction("clear_cache")}
-              />
+              {cacheClearable && (
+                <ActionButton
+                  action="clear_cache"
+                  destructive
+                  icon={<Eraser className="h-4 w-4" aria-hidden="true" />}
+                  label="Clear cache"
+                  onClick={() => runAction("clear_cache")}
+                />
+              )}
               <ActionButton
                 action="clear_data"
                 destructive

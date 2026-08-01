@@ -15,6 +15,10 @@
   - `ApkPull` — launcher paketlerinin APK'sını pull edip `extract_label` ile etiket çıkarır; root gerektirmez, launcher alt kümesiyle sınırlıdır (ucuz alt küme). `cmd package query-activities` ile keşfedilir.
   - `PrettyPackageName` — son çare, frontend'te.
 - **Parser fixture kütüphanesi** (`src-tauri/tests/fixtures/`) — her Android sürümü için örnek ADB çıktıları: `dumpsys_package_api24/26/28/30/31.txt`, `pm_list_show_label_api31.txt`. Parser bu fixture'larla test edilir (ayrı satır label, applicationInfo inline label, quoted label, `0x`-resource label atlama, show-label boş/nümerik).
+- **Faz 2 — güvenli cache temizleme.** `pm clear --cache-only` desteği `supports_cache_only_clear` capability'sine bağlandı (R2 riski):
+  - Destek varsa: `pm clear --cache-only <pkg>`.
+  - Destek yoksa + root varsa: güvenli alternatif `su -c rm -rf /data/data/<pkg>/cache` (yalnızca cache, asla tüm veri).
+  - Destek yoksa + root yoksa: backend açık hata döndürür; frontend “Clear cache” butonunu gizler (capability tabanlı).
 - compat modülü için birim testler (API seviyesi eşlemesi, strateji sıralaması, getprop/storage parser'ları).
 
 ### Changed

@@ -12,6 +12,8 @@ const changelog = `## [1.1.0] — 2026-08-01
 - Faz 1 — sürüm bazlı etiket çözümleme stratejisi:
   ShowLabel (API 30+) → DumpsysApplicationInfo → ApkPull (launcher alt kümesi, root'suz) → PrettyPackageName
 - Parser fixture kütüphanesi (tests/fixtures) + sürüm bazlı parser testleri
+- Faz 2 — güvenli cache temizleme: supports_cache_only_clear capability'sine bağlı
+  (destek yok + root var → su -c rm -rf cache; destek yok + root yok → buton gizli)
 
 ### Changed
 - SPEC minimum Android 8 → Android 7
