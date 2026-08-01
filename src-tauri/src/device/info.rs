@@ -14,6 +14,7 @@ use crate::utils::command_runner::{CommandOutput, CommandRunner};
 pub struct GeneralInfo {
     pub manufacturer: String,
     pub brand: String,
+    pub market_name: String,
     pub model: String,
     pub device: String,
     pub codename: String,
@@ -159,6 +160,11 @@ impl<'a> DeviceInfoReader<'a> {
                     "ro.product.brand",
                     &["ro.product.vendor.brand", "ro.product.odm.brand"],
                 ),
+                market_name: props
+                    .get("ro.product.marketname")
+                    .filter(|value| !value.trim().is_empty())
+                    .cloned()
+                    .unwrap_or_default(),
                 model: crate::device::real_product_value(
                     &props,
                     "ro.product.model",

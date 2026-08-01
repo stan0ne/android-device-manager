@@ -4,6 +4,7 @@ import type { BootloaderStatus, RootStatus } from "@/types/dashboard";
 export type GeneralInfo = {
   manufacturer: string;
   brand: string;
+  marketName: string;
   model: string;
   device: string;
   codename: string;

@@ -73,9 +73,11 @@ export function DeviceInfoView(props: DeviceInfoViewProps): ReactElement {
             </div>
             <div className="min-w-0">
               <p className="text-sm font-medium text-muted-foreground">Device Information</p>
-              <h1 className="mt-1 truncate text-2xl font-semibold">{info.general.model}</h1>
+              <h1 className="mt-1 truncate text-2xl font-semibold">
+                {info.general.marketName || info.general.model}
+              </h1>
               <p className="mt-1.5 text-sm text-muted-foreground">
-                {info.general.manufacturer} &middot; {info.android.androidVersion} (API {info.android.apiLevel})
+                {info.general.manufacturer} &middot; {info.general.model} &middot; {info.android.androidVersion} (API {info.android.apiLevel})
               </p>
             </div>
           </div>
@@ -86,6 +88,7 @@ export function DeviceInfoView(props: DeviceInfoViewProps): ReactElement {
         <InfoCard accent="violet" icon={<Smartphone className="h-5 w-5" aria-hidden="true" />} title="General">
           <InfoRow label="Manufacturer" value={info.general.manufacturer} />
           <InfoRow label="Brand" value={info.general.brand} />
+          {info.general.marketName !== "" && <InfoRow label="Market Name" value={info.general.marketName} />}
           <InfoRow label="Model" value={info.general.model} />
           <InfoRow label="Device" value={info.general.device} />
           <InfoRow label="Codename" value={info.general.codename} />
