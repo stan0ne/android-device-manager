@@ -235,7 +235,7 @@ impl LabelStrategy {
 
 ### Faz 3 — IMEI (sürüm + root stratejisi)
 - [x] API < 29: mevcut 3 fallback korunur.
-- [x] API >= 29 & root yok: `imei_readable=false`; UI’da grasiyel bilgilendirme; gereksiz komut çalıştırma (hız + log gürültüsü). *(`read_imeis` API 29+ & root’suzda hiç komut çalıştırmaz; frontend “Not readable on this Android version” gösterir.)*
+- [x] API >= 29 & root yok: `imei_readable=false`; UI’da grasiyel bilgilendirme; gereksiz komut çalıştırma (hız + log gürültüsü). *(İlk sürüm `read_imeis`’i API 29+ & root’suzda tümden atlıyordu; gerçek cihaz testinde root’suz MIUI'de `ro.ril.miui.imei1` prop'unun dolu geldiği görüldü → **fix:** getprop tabanlı OEM fallback'leri her sürümde çalıştırılır; yalnızca shell binder/dumpsys yolları API 29+ & root’suzda atlanır. `imei_readable` de getprop kaynağı varlığını dikkate alır.)*
 - [x] API >= 29 & root var: `su -c service call iphonesubinfo` denenebilir (opsiyonel). *(root’luda önce `su -c` binder çağrısı, sonra dumpsys/getprop fallback.)*
 - [x] OEM prop listesini genişlet (Samsung `ro.vendor.*`, vb. — opsiyonel). *(`ro.vendor.ril.imei` eklendi.)*
 
@@ -252,7 +252,7 @@ impl LabelStrategy {
 
 ### Faz 6 — Hata mesajları + UI capability entegrasyonu
 - [x] Her komut hatasına capability/sürüm bağlamı ekle (“Bu işlem Android <X>’te desteklenmiyor”). *(`run_pm_clear` hatalarına `android_version_context` eklendi: “This may be caused by Android <release> (API <level>) behavior.” — tek `getprop` ile, başarısızlıkta boş string, testli.)*
-- [x] Frontend: desteklenmeyen aksiyonları devre dışı bırak + araç ipucu. *(`app-dialog`: `pm clear --cache-only` desteklenmeyen + root yoksa “Clear cache” artık gizlenmek yerine disabled + tooltip — “Cache clearing is not supported on this device (Android <release>)…”)*
+- [x] Frontend: desteklenmeyen aksiyonları devre dışı bırak + araç ipucu. *(`app-dialog`: `pm clear --cache-only` desteklenmeyen + root yoksa “Clear cache” butonu disabled + tooltip yapıldı. Ancak gerçek cihaz testinde root'suz MIUI'de `pm clear`'ın SecurityException verdiği doğrulandı ve kullanıcı butonun her zaman aktif kalmasını istedi — **final:** buton her zaman aktif, capability yalnızca tooltip olarak bilgi veriyor, tıklayınca gerçek sonuç (başarı veya cihazın gerçek hatası) gösteriliyor.)*
 - [x] Dashboard/Device Info’da API seviyesi ve “desteklenen özellikler” özeti göster. *(Dashboard: yeni “Compatibility” SummaryCard — Android <release> (API <level>) + app labels/cache-only/IMEI durumu. Device Info: yeni “Supported Features” InfoCard — aynı capability özeti + storage roots.)*
 
 ---
