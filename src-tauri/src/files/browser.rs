@@ -74,13 +74,23 @@ pub fn is_allowed(path: &str, root_available: bool) -> bool {
 }
 
 /// `mount` reports removable/adoptable storage under `/storage/<id>` (e.g.
-/// `/storage/1234-5678` for an OTG drive) and `/mnt/<id>`. These mount points
-/// are user-accessible without root, so treat them and their descendants as
-/// allowed.
+/// `/storage/1234-5678` for an OTG drive) and `/mnt/media_rw/<id>`. These mount
+/// points are user-accessible without root, so treat them and their descendants
+/// as allowed. Internal/virtual mounts (`/storage/self/*`, `/mnt/runtime/*`)
+/// are excluded.
 fn is_user_mount(path: &str) -> bool {
     let trimmed: &str = path.trim_matches('/');
-    (trimmed.starts_with("storage/") || trimmed.starts_with("mnt/"))
-        && trimmed.len() > "storage/".len().max("mnt/".len())
+    let mut segments = trimmed.split('/');
+
+    match (segments.next(), segments.next(), segments.next()) {
+        // /storage/emulated/<id>/...
+        (Some("storage"), Some("emulated"), Some(_)) => true,
+        // /storage/<id>/... (id != emulated/self/0)
+        (Some("storage"), Some(id), _) => id != "emulated" && id != "self" && id != "0",
+        // /mnt/media_rw/<id>/...
+        (Some("mnt"), Some("media_rw"), Some(_)) => true,
+        _ => false,
+    }
 }
 
 fn join_path(dir: &str, name: &str) -> String {
@@ -109,6 +119,25 @@ mod tests {
         assert!(is_allowed("/storage/1234-5678", false));
         assert!(is_allowed("/storage/1234-5678/DCIM", false));
         assert!(is_allowed("/mnt/media_rw/1234-5678", false));
+        assert!(is_allowed("/storage/emulated/10", false));
+        assert!(is_allowed("/storage/emulated/10/Download", false));
+    }
+
+    #[test]
+    fn rootless_denies_virtual_mounts() {
+        // Internal/virtual mounts that `mount` lists but are not user roots.
+        assert!(!is_allowed("/storage/self/primary", false));
+        assert!(!is_allowed("/storage/self/primary/DCIM", false));
+        assert!(!is_allowed("/mnt/runtime/default/emulated/0", false));
+        assert!(!is_allowed("/mnt/user/0/primary", false));
+    }
+
+    #[test]
+    fn rootless_allows_real_subpaths() {
+        // Real accessible descendants of allowed roots stay allowed.
+        assert!(is_allowed("/storage/emulated/0/Android/data", false));
+        assert!(is_allowed("/storage/1234-5678/Movies", false));
+        assert!(is_allowed("/mnt/media_rw/1234-5678/DCIM", false));
     }
 
     #[test]

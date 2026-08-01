@@ -185,14 +185,31 @@ async fn detect_storage_roots(
             continue;
         }
         let mount_point: &str = fields[2];
-        if mount_point.starts_with("/storage/") || mount_point.starts_with("/mnt/") {
-            if !roots.iter().any(|root| root == mount_point) {
-                roots.push(mount_point.to_string());
-            }
+        if is_real_storage_root(mount_point) && !roots.iter().any(|root| root == mount_point) {
+            roots.push(mount_point.to_string());
         }
     }
 
     roots
+}
+
+/// Whether a `mount` entry is a genuine user-accessible storage root.
+///
+/// `mount` on Android lists dozens of internal/virtual mounts under
+/// `/storage` and `/mnt` (`/storage/self/*`, `/mnt/runtime/*`,
+/// `/storage/emulated/0/Android/*` bind mounts, etc.). Only real roots are
+/// shown in the UI, otherwise the root toolbar floods with buttons:
+///   - `/storage/emulated/<N>`  — primary storage per user id (N = 0, 10, ...)
+///   - `/storage/<uuid>`        — OTG / removable SD (e.g. `/storage/1234-5678`)
+///   - `/mnt/media_rw/<uuid>`   — raw removable SD mount
+fn is_real_storage_root(mount_point: &str) -> bool {
+    let segments: Vec<&str> = mount_point.trim_matches('/').split('/').collect();
+    match segments.as_slice() {
+        ["storage", "emulated", id] => id.chars().all(|c| c.is_ascii_digit()),
+        ["storage", id] => *id != "emulated" && *id != "self" && *id != "0",
+        ["mnt", "media_rw", _] => true,
+        _ => false,
+    }
 }
 
 /// Static fallback used when dynamic probing is unavailable.
@@ -248,6 +265,23 @@ mod tests {
         assert!(roots.contains(&"/data".to_string()));
         assert!(roots.contains(&"/system".to_string()));
         assert!(roots.contains(&"/vendor".to_string()));
+    }
+
+    #[test]
+    fn real_storage_root_filters_virtual_mounts() {
+        // Real roots
+        assert!(is_real_storage_root("/storage/emulated/0"));
+        assert!(is_real_storage_root("/storage/emulated/10"));
+        assert!(is_real_storage_root("/storage/1234-5678"));
+        assert!(is_real_storage_root("/mnt/media_rw/1234-5678"));
+
+        // Virtual / internal mounts that must NOT become toolbar roots
+        assert!(!is_real_storage_root("/storage/self/primary"));
+        assert!(!is_real_storage_root("/storage/emulated"));
+        assert!(!is_real_storage_root("/storage/emulated/0/Android/data"));
+        assert!(!is_real_storage_root("/mnt/runtime/default/emulated/0"));
+        assert!(!is_real_storage_root("/mnt/user/0/primary"));
+        assert!(!is_real_storage_root("/mnt/runtime/full/emulated/0"));
     }
 
     #[test]
