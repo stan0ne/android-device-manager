@@ -139,25 +139,65 @@ async fn detect_root(
     output.status_code == Some(0) && output.stdout.trim() == "0"
 }
 
-/// Probe `pm help` output for the `--cache-only` flag of `pm clear`.
+/// Probe whether `pm clear --cache-only` is supported on this device.
 ///
-/// Reading help text (no state change) is the safe way to verify flag support
-/// without risking an accidental full `pm clear` on a version that does not
-/// honour `--cache-only`. Returns `false` when the help text is unavailable or
-/// does not mention the flag.
+/// Runs `pm clear --cache-only <nonexistent-package>` against a guaranteed
+/// missing package. The command cannot touch any real app data (the package
+/// does not exist), so this is side-effect free:
+///   - flag supported   -> "package ... not found"  (safe, the flag was parsed)
+///   - flag unsupported -> "Unknown option: --cache-only"
+/// A `pm help` text scan is kept as a fallback for ambiguous output.
 async fn detect_cache_only_support(
     runner: &CommandRunner,
     executable: &AdbExecutable,
     device: &AdbDevice,
 ) -> bool {
-    let args: Vec<String> = shell_command(&device.serial_number, "pm help");
+    const PROBE_PACKAGE: &str = "com.android.doesnotexist.cacheprobe";
+    let command: String = format!("pm clear --cache-only {PROBE_PACKAGE}");
+    let args: Vec<String> = shell_command(&device.serial_number, &command);
     let output = match runner.run_allow_failure(&executable.path, &args).await {
         Ok(value) => value,
         Err(_) => return false,
     };
 
     let combined: String = format!("{}\n{}", output.stdout, output.stderr);
-    combined.contains("--cache-only")
+    match cache_only_probe_accepted(&combined) {
+        Some(supported) => return supported,
+        None => {}
+    }
+
+    // Fallback: the old `pm help` text scan.
+    let help_args: Vec<String> = shell_command(&device.serial_number, "pm help");
+    let help_output = match runner.run_allow_failure(&executable.path, &help_args).await {
+        Ok(value) => value,
+        Err(_) => return false,
+    };
+    let help_combined: String = format!("{}\n{}", help_output.stdout, help_output.stderr);
+    help_combined.contains("--cache-only")
+}
+
+/// Classify a `pm clear --cache-only <pkg>` probe output.
+///
+/// Returns `Some(true)` when the flag was accepted (the command failed only
+/// because the probe package is missing), `Some(false)` when the flag was
+/// rejected, and `None` when the output is ambiguous.
+fn cache_only_probe_accepted(combined: &str) -> Option<bool> {
+    let lower: String = combined.to_lowercase();
+
+    if lower.contains("unknown option") || lower.contains("unrecognized option") {
+        return Some(false);
+    }
+
+    if lower.contains("not found")
+        || lower.contains("doesn't exist")
+        || lower.contains("does not exist")
+        || lower.contains("unknown package")
+        || lower.contains("illegalargumentexception")
+    {
+        return Some(true);
+    }
+
+    None
 }
 
 /// Storage roots accessible without root, plus root-only roots when available.
@@ -285,13 +325,36 @@ mod tests {
     }
 
     #[test]
-    fn cache_only_support_substring_check() {
-        // Verify the substring logic the runtime probe relies on.
-        let help: &str = "pm clear [<options>] <package>\n  --cache-only  clear only cache\n";
-        assert!(help.contains("--cache-only"));
+    fn cache_only_probe_accepts_flag_on_missing_package() {
+        // Flag supported: command fails only because the probe package is gone.
+        assert_eq!(
+            cache_only_probe_accepted("Failed: package com.android.doesnotexist.cacheprobe not found"),
+            Some(true)
+        );
+        assert_eq!(
+            cache_only_probe_accepted(
+                "java.lang.IllegalArgumentException: Unknown package: com.android.doesnotexist.cacheprobe"
+            ),
+            Some(true)
+        );
+    }
 
-        let no_flag: &str = "pm clear <package>\n";
-        assert!(!no_flag.contains("--cache-only"));
+    #[test]
+    fn cache_only_probe_rejects_unknown_option() {
+        assert_eq!(
+            cache_only_probe_accepted("Error: Unknown option: --cache-only"),
+            Some(false)
+        );
+        assert_eq!(
+            cache_only_probe_accepted("Unrecognized option: --cache-only"),
+            Some(false)
+        );
+    }
+
+    #[test]
+    fn cache_only_probe_ambiguous_output_is_none() {
+        assert_eq!(cache_only_probe_accepted(""), None);
+        assert_eq!(cache_only_probe_accepted("Usage: pm clear <package>"), None);
     }
 }
 

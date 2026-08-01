@@ -35,6 +35,7 @@
   - `app-dialog`: `pm clear --cache-only` desteklenmeyen + root yoksa “Clear cache” gizlenmek yerine **disabled + tooltip** (neden açıklamasıyla). `ActionButton` `disabled`/`hint` desteği.
   - Dashboard: yeni “Compatibility” SummaryCard — Android sürümü/API + app labels/cache-only/IMEI capability durumu.
   - Device Info: yeni “Supported Features” InfoCard — aynı capability özeti + storage roots.
+  - **`supports_cache_only_clear` tespit düzeltmesi:** `pm help` metin taraması yerine var olmayan paketle zararsız runtime probe (`pm clear --cache-only com.android.doesnotexist.cacheprobe`) — flag tanınıyorsa “not found”, tanınmıyorsa “Unknown option”. `pm help` bazı sürümlerde bayrağı listelemediği için önceki tarama yanlış `false` dönüp “Clear cache” özelliğini gizliyordu.
 - compat modülü için birim testler (API seviyesi eşlemesi, strateji sıralaması, getprop/storage parser'ları).
 
 ### Changed
