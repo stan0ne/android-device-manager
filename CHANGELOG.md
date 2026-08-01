@@ -30,6 +30,11 @@
   - `push_error_message`/`pull_error_message` — push/pull hataları root/izin bağlamında kişiselleştirildi (Permission denied → “system-protected partition, root gerekebilir”; read-only / no-space ayrışımı). Upload artık `run_allow_failure` kullanıyor.
   - `df -k /data` format alternatifi — başlıksız (busybox/eski) `df` çıktısı da parse edilir; dashboard + device info `skip(1)` kaldırıldı, headerless test eklendi.
   - `ls_sdcard.txt` fixture’ı — ISO + month-name tarih karışımı, symlink, boşluklu dosya adı parse doğrulaması.
+- **Faz 6 — hata mesajları + UI capability entegrasyonu.**
+  - `run_pm_clear` (clear data) hatalarına sürüm bağlamı: `android_version_context` tek `getprop` ile “This may be caused by Android <release> (API <level>) behavior.” ekler (başarısızlıkta boş, testli).
+  - `app-dialog`: `pm clear --cache-only` desteklenmeyen + root yoksa “Clear cache” gizlenmek yerine **disabled + tooltip** (neden açıklamasıyla). `ActionButton` `disabled`/`hint` desteği.
+  - Dashboard: yeni “Compatibility” SummaryCard — Android sürümü/API + app labels/cache-only/IMEI capability durumu.
+  - Device Info: yeni “Supported Features” InfoCard — aynı capability özeti + storage roots.
 - compat modülü için birim testler (API seviyesi eşlemesi, strateji sıralaması, getprop/storage parser'ları).
 
 ### Changed

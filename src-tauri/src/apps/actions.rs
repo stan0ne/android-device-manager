@@ -56,8 +56,11 @@ impl<'a> AppActionRunner<'a> {
         }
 
         if output.status_code != Some(0) {
+            let version_context: String = android_version_context(self.runner, executable, device).await;
             return Err(AppError::AdbCommandFailed {
-                message: format!("Failed to clear data for {package}"),
+                message: format!(
+                    "Failed to clear data for {package}.{version_context}",
+                ),
                 context: crate::errors::CommandContext {
                     program: executable.path.clone(),
                     args: args.clone(),
@@ -188,6 +191,73 @@ fn notify(app: &tauri::AppHandle, level: &str, message: &str) {
             message: message.to_string(),
         },
     );
+}
+
+/// Build a short version context suffix ("on Android X (API N)") for command
+/// failure messages. Runs one `getprop`; on any failure returns an empty
+/// string so error reporting stays graceful.
+async fn android_version_context(
+    runner: &CommandRunner,
+    executable: &AdbExecutable,
+    device: &AdbDevice,
+) -> String {
+    let args: Vec<String> = shell_command(&device.serial_number, "getprop ro.build.version.release");
+    let release_output = match runner.run_allow_failure(&executable.path, &args).await {
+        Ok(output) => output.stdout.trim().to_string(),
+        Err(_) => return String::new(),
+    };
+
+    let api_args: Vec<String> = shell_command(&device.serial_number, "getprop ro.build.version.sdk");
+    let api_output = match runner.run_allow_failure(&executable.path, &api_args).await {
+        Ok(output) => output.stdout.trim().to_string(),
+        Err(_) => return String::new(),
+    };
+
+    if release_output.is_empty() && api_output.is_empty() {
+        return String::new();
+    }
+
+    format_version_context(&release_output, &api_output).unwrap_or_default()
+}
+
+/// Compose the " This may be caused by Android <release> (API <level>)"
+/// suffix. Returns `None` when no version info is available.
+fn format_version_context(release: &str, api: &str) -> Option<String> {
+    if release.is_empty() && api.is_empty() {
+        return None;
+    }
+
+    let version: String = if api.is_empty() {
+        release.to_string()
+    } else if release.is_empty() {
+        format!("API {api}")
+    } else {
+        format!("{release} (API {api})")
+    };
+
+    Some(format!(" This may be caused by Android {version} behavior."))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn version_context_formats_release_and_api() {
+        let context: String = format_version_context("13", "33").expect("context");
+        assert_eq!(context, " This may be caused by Android 13 (API 33) behavior.");
+    }
+
+    #[test]
+    fn version_context_falls_back_to_api_only() {
+        let context: String = format_version_context("", "24").expect("context");
+        assert_eq!(context, " This may be caused by Android API 24 behavior.");
+    }
+
+    #[test]
+    fn version_context_none_when_no_info() {
+        assert!(format_version_context("", "").is_none());
+    }
 }
 
 

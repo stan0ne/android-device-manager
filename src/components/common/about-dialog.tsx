@@ -21,6 +21,9 @@ const changelog = `## [1.1.0] — 2026-08-01
 - Faz 5 — dosya yöneticisi sürüm dayanıklılığı: mount'tan dinamik storage kökleri
   (adoptable SD/OTG), push/pull hataları root/izin bağlamında kişiselleştirme,
   başlıksız (busybox) df parse, ls_parse fixture + testler
+- Faz 6 — hata mesajları + UI capability entegrasyonu: clear data hatalarına
+  Android sürüm bağlamı, desteklenmeyen "Clear cache" disabled + tooltip,
+  Dashboard "Compatibility" + Device Info "Supported Features" özet kartları
 
 ### Changed
 - SPEC minimum Android 8 → Android 7

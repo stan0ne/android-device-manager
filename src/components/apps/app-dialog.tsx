@@ -25,12 +25,15 @@ export function AppDialog(props: AppDialogProps): ReactElement | null {
 
   const app: InstalledApp = props.app;
 
-  // `pm clear --cache-only` is not available everywhere (Faz 2): hide the
-  // action when it is unsupported and the device has no root fallback.
+  // `pm clear --cache-only` is not available everywhere (Faz 2): disable the
+  // action with a hint when it is unsupported and there is no root fallback.
   const cacheClearable =
     capabilities === null ||
     capabilities.supportsCacheOnlyClear ||
     capabilities.rootAvailable;
+  const cacheClearHint = cacheClearable
+    ? undefined
+    : `Cache clearing is not supported on this device (Android ${capabilities?.androidRelease ?? "unknown"}): pm clear --cache-only is unavailable and there is no root access.`;
 
   function runAction(action: AppAction): void {
     enqueue(action, app.packageName, app.appName);
@@ -90,15 +93,15 @@ export function AppDialog(props: AppDialogProps): ReactElement | null {
               onClick={() => runAction("force_stop")}
             />
             <div className="grid grid-cols-2 gap-2">
-              {cacheClearable && (
-                <ActionButton
-                  action="clear_cache"
-                  destructive
-                  icon={<Eraser className="h-4 w-4" aria-hidden="true" />}
-                  label="Clear cache"
-                  onClick={() => runAction("clear_cache")}
-                />
-              )}
+              <ActionButton
+                action="clear_cache"
+                destructive
+                disabled={!cacheClearable}
+                hint={cacheClearHint}
+                icon={<Eraser className="h-4 w-4" aria-hidden="true" />}
+                label="Clear cache"
+                onClick={() => runAction("clear_cache")}
+              />
               <ActionButton
                 action="clear_data"
                 destructive
@@ -142,13 +145,17 @@ function ActionButton(props: {
   icon: ReactElement;
   label: string;
   destructive?: boolean;
+  disabled?: boolean;
+  hint?: string;
   onClick: () => void;
 }): ReactElement {
   return (
     <Button
       asChild={false}
       className={props.destructive ? "w-full bg-destructive text-destructive-foreground hover:opacity-90" : "w-full"}
+      disabled={props.disabled}
       onClick={props.onClick}
+      title={props.hint}
       type="button"
       variant={props.destructive ? "default" : "secondary"}
     >

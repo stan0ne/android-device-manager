@@ -250,9 +250,9 @@ impl LabelStrategy {
 - [x] `df -k /data` format alternatifi (eski/busybox `df`). *(header’sız `df` çıktısı da parse edilir; dashboard + device info parser’ları `skip(1)` kaldırıldı.)*
 
 ### Faz 6 — Hata mesajları + UI capability entegrasyonu
-- [ ] Her komut hatasına capability/sürüm bağlamı ekle (“Bu işlem Android <X>’te desteklenmiyor”).
-- [ ] Frontend: desteklenmeyen aksiyonları devre dışı bırak + araç ipucu.
-- [ ] Dashboard/Device Info’da API seviyesi ve “desteklenen özellikler” özeti göster.
+- [x] Her komut hatasına capability/sürüm bağlamı ekle (“Bu işlem Android <X>’te desteklenmiyor”). *(`run_pm_clear` hatalarına `android_version_context` eklendi: “This may be caused by Android <release> (API <level>) behavior.” — tek `getprop` ile, başarısızlıkta boş string, testli.)*
+- [x] Frontend: desteklenmeyen aksiyonları devre dışı bırak + araç ipucu. *(`app-dialog`: `pm clear --cache-only` desteklenmeyen + root yoksa “Clear cache” artık gizlenmek yerine disabled + tooltip — “Cache clearing is not supported on this device (Android <release>)…”)*
+- [x] Dashboard/Device Info’da API seviyesi ve “desteklenen özellikler” özeti göster. *(Dashboard: yeni “Compatibility” SummaryCard — Android <release> (API <level>) + app labels/cache-only/IMEI durumu. Device Info: yeni “Supported Features” InfoCard — aynı capability özeti + storage roots.)*
 
 ---
 

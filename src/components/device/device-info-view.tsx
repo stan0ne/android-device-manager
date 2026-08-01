@@ -204,6 +204,40 @@ export function DeviceInfoView(props: DeviceInfoViewProps): ReactElement {
           <InfoRow label="Root Status" value={labelRootStatus(info.security.rootStatus)} />
           <InfoRow label="Bootloader" value={labelBootloaderStatus(info.security.bootloaderStatus)} />
         </InfoCard>
+
+        {capabilities !== null && (
+          <InfoCard
+            accent="emerald"
+            icon={<CircuitBoard className="h-5 w-5" aria-hidden="true" />}
+            title="Supported Features"
+            className="md:col-span-2 xl:col-span-1"
+          >
+            <InfoRow label="Android" value={`${capabilities.androidRelease} (API ${capabilities.apiLevel})`} />
+            <InfoRow
+              label="App labels"
+              value={capabilities.supportsShowLabel ? "Show-label supported" : "Dumpsys/pull fallback"}
+            />
+            <InfoRow
+              label="Cache-only clear"
+              value={
+                capabilities.supportsCacheOnlyClear
+                  ? "Supported"
+                  : capabilities.rootAvailable
+                    ? "Via root fallback"
+                    : "Not supported"
+              }
+            />
+            <InfoRow
+              label="IMEI"
+              value={
+                capabilities.imeiReadable
+                  ? "Readable"
+                  : "Not readable on this Android version"
+              }
+            />
+            <InfoRow label="Storage roots" value={capabilities.storageRoots.join(", ")} />
+          </InfoCard>
+        )}
       </section>
     </div>
   );

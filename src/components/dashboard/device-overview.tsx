@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import {
   BatteryCharging,
+  CheckCircle2,
   Cpu,
   Database,
   HardDrive,
@@ -11,11 +12,13 @@ import {
 } from "lucide-react";
 import { SummaryCard } from "@/components/dashboard/summary-card";
 import { Card } from "@/components/ui/card";
+import type { DeviceCapabilities } from "@/types/device-capabilities";
 import type { DashboardSummary } from "@/types/dashboard";
 import { formatBytes, formatPercentage } from "@/utils/formatting";
 
 type DeviceOverviewProps = {
   summary: DashboardSummary;
+  capabilities: DeviceCapabilities | null;
 };
 
 function labelRootStatus(value: DashboardSummary["rootStatus"]): string {
@@ -82,6 +85,11 @@ function batteryDetail(summary: DashboardSummary): string {
 
 export function DeviceOverview(props: DeviceOverviewProps): ReactElement {
   const summary: DashboardSummary = props.summary;
+  const capabilities: DeviceCapabilities | null = props.capabilities;
+
+  const compatibilityDetail: string = capabilities === null
+    ? "Capability detection is unavailable."
+    : `App labels: ${capabilities.supportsShowLabel ? "supported" : "fallback"} · Cache-only clear: ${capabilities.supportsCacheOnlyClear ? "supported" : capabilities.rootAvailable ? "root fallback" : "unsupported"} · IMEI: ${capabilities.imeiReadable ? "readable" : "blocked on this version"}`;
 
   return (
     <div className="space-y-6">
@@ -134,6 +142,12 @@ export function DeviceOverview(props: DeviceOverviewProps): ReactElement {
           icon={<ShieldCheck className="h-6 w-6" aria-hidden="true" />}
           title="Root Status"
           value={labelRootStatus(summary.rootStatus)}
+        />
+        <SummaryCard
+          detail={compatibilityDetail}
+          icon={<CheckCircle2 className="h-6 w-6" aria-hidden="true" />}
+          title="Compatibility"
+          value={capabilities === null ? "Unknown" : `Android ${capabilities.androidRelease} (API ${capabilities.apiLevel})`}
         />
         <SummaryCard
           detail={storageDetail(summary)}

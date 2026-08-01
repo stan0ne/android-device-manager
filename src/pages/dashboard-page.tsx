@@ -4,7 +4,9 @@ import { DeviceOverview } from "@/components/dashboard/device-overview";
 import { EmptyState } from "@/components/common/empty-state";
 import { ErrorView } from "@/components/common/error-view";
 import { LoadingView } from "@/components/common/loading-view";
+import { useAdbStore } from "@/stores/adb-store";
 import { useDashboardStore } from "@/stores/dashboard-store";
+import type { DeviceCapabilities } from "@/types/device-capabilities";
 import type { DashboardState } from "@/types/dashboard";
 
 export function DashboardPage(): ReactElement {
@@ -12,6 +14,7 @@ export function DashboardPage(): ReactElement {
   const dashboardState: DashboardState | null = useDashboardStore((state) => state.state);
   const error = useDashboardStore((state) => state.error);
   const load: () => Promise<void> = useDashboardStore((state) => state.load);
+  const capabilities: DeviceCapabilities | null = useAdbStore((state) => state.capabilities);
 
   useEffect(() => {
     if (status !== "ready") {
@@ -38,7 +41,7 @@ export function DashboardPage(): ReactElement {
   if (dashboardState?.summary !== undefined && dashboardState.summary !== null) {
     return (
       <div className="h-full overflow-auto p-6">
-        <DeviceOverview summary={dashboardState.summary} />
+        <DeviceOverview capabilities={capabilities} summary={dashboardState.summary} />
       </div>
     );
   }
