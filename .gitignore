@@ -4,3 +4,9 @@
 *.local
 /src-tauri/target
 .DS_Store
+
+# Code graph tool cache (generated)
+.codegraph/
+
+# Local test logs (optional — keep tracked if you want them as reference)
+# andro12-tauri-log*.txt
