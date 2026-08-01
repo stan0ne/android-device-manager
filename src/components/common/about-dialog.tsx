@@ -14,6 +14,8 @@ const changelog = `## [1.1.0] — 2026-08-01
 - Parser fixture kütüphanesi (tests/fixtures) + sürüm bazlı parser testleri
 - Faz 2 — güvenli cache temizleme: supports_cache_only_clear capability'sine bağlı
   (destek yok + root var → su -c rm -rf cache; destek yok + root yok → buton gizli)
+- Faz 3 — IMEI sürüm+root stratejisi: API 29+ root'suzda okunmaz (UI bilgisi),
+  root'lu cihazda su -c binder çağrısı, OEM prop listesi genişletildi
 
 ### Changed
 - SPEC minimum Android 8 → Android 7

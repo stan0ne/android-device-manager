@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::adb::client::AdbClient;
 use crate::adb::types::{AdbConnectionStatus, AdbDevice, AdbExecutable, AdbState};
+use crate::compat::api_level::AndroidApiLevel;
 use crate::device::dashboard::{BootloaderStatus, RootStatus};
 use crate::errors::AppError;
 use crate::utils::command_runner::{CommandOutput, CommandRunner};
@@ -132,7 +133,16 @@ impl<'a> DeviceInfoReader<'a> {
             .map(|output| output.trim().to_string())
             .unwrap_or_else(|_| "Unknown".to_string());
         let root_status: RootStatus = self.detect_root(executable, &device.serial_number).await?;
-        let imeis: Vec<String> = self.read_imeis(executable, &device.serial_number).await;
+        let root_available: bool = matches!(root_status, RootStatus::Available);
+        let api_level: AndroidApiLevel = AndroidApiLevel::from_props(&props);
+        let imeis: Vec<String> = self
+            .read_imeis(
+                executable,
+                &device.serial_number,
+                api_level,
+                root_available,
+            )
+            .await;
 
         Ok(DeviceInfo {
             general: GeneralInfo {
@@ -216,8 +226,33 @@ impl<'a> DeviceInfoReader<'a> {
         &self,
         executable: &AdbExecutable,
         serial_number: &str,
+        api_level: AndroidApiLevel,
+        root_available: bool,
     ) -> Vec<String> {
+        // API 29+ (Android 10+) blocks IMEI reads for the shell user unless root
+        // is available (Faz 3). Skip the pointless, noisy commands entirely.
+        if api_level.imei_shell_blocked() && !root_available {
+            return Vec::new();
+        }
+
         let mut imeis: Vec<String> = Vec::new();
+
+        if root_available {
+            // Rooted: try the privileged binder call first (also works on API 29+).
+            for service in ["service call iphonesubinfo 1", "service call iphonesubinfo 2"] {
+                if let Some(output) = self
+                    .shell_allow_failure(executable, serial_number, &format!("su -c {service}"))
+                    .await
+                {
+                    if let Some(imei) = parse_service_call_imei(&output) {
+                        imeis.push(imei);
+                    }
+                }
+            }
+            if !imeis.is_empty() {
+                return imeis;
+            }
+        }
 
         if let Some(output) = self
             .shell_allow_failure(executable, serial_number, "dumpsys iphonesubinfo")
@@ -229,7 +264,7 @@ impl<'a> DeviceInfoReader<'a> {
             }
         }
 
-        if imeis.is_empty() {
+        if imeis.is_empty() && !root_available {
             if let Some(output) = self
                 .shell_allow_failure(executable, serial_number, "service call iphonesubinfo 1")
                 .await
@@ -254,6 +289,7 @@ impl<'a> DeviceInfoReader<'a> {
                 "ro.ril.miui.imei1",
                 "persist.radio.imei1",
                 "persist.radio.imei2",
+                "ro.vendor.ril.imei",
             ] {
                 if let Some(output) = self
                     .shell_allow_failure(executable, serial_number, &format!("getprop {}", key))

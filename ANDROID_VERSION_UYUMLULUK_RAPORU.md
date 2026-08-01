@@ -233,10 +233,10 @@ impl LabelStrategy {
 - [x] `pm enable/disable-user/uninstall --user 0` ve `am force-stop` — sürüm 7+ tutarlı; yalnızca hata çıktılarını capability bağlamında iyileştir. *(`--user 0` API 24+ destekli, kod değişikliği gerekmez; hata mesajı iyileştirmesi Faz 6’ya bırakıldı.)*
 
 ### Faz 3 — IMEI (sürüm + root stratejisi)
-- [ ] API < 29: mevcut 3 fallback korunur.
-- [ ] API >= 29 & root yok: `imei_readable=false`; UI’da grasiyel bilgilendirme; gereksiz komut çalıştırma (hız + log gürültüsü).
-- [ ] API >= 29 & root var: `su -c service call iphonesubinfo` denenebilir (opsiyonel).
-- [ ] OEM prop listesini genişlet (Samsung `ro.vendor.*`, vb. — opsiyonel).
+- [x] API < 29: mevcut 3 fallback korunur.
+- [x] API >= 29 & root yok: `imei_readable=false`; UI’da grasiyel bilgilendirme; gereksiz komut çalıştırma (hız + log gürültüsü). *(`read_imeis` API 29+ & root’suzda hiç komut çalıştırmaz; frontend “Not readable on this Android version” gösterir.)*
+- [x] API >= 29 & root var: `su -c service call iphonesubinfo` denenebilir (opsiyonel). *(root’luda önce `su -c` binder çağrısı, sonra dumpsys/getprop fallback.)*
+- [x] OEM prop listesini genişlet (Samsung `ro.vendor.*`, vb. — opsiyonel). *(`ro.vendor.ril.imei` eklendi.)*
 
 ### Faz 4 — `dumpsys package` parser sağlamlaştırma
 - [ ] `parse_dumpsys_packages`’ı çok-formatlı yap (versiyon/etiket/installed_at için birden fazla desen).

@@ -15,12 +15,14 @@ import { InfoCard } from "@/components/device/info-card";
 import { InfoRow } from "@/components/device/info-row";
 import { Card } from "@/components/ui/card";
 import type { BootloaderStatus, RootStatus } from "@/types/dashboard";
+import type { DeviceCapabilities } from "@/types/device-capabilities";
 import type { DeviceInfo } from "@/types/device-info";
 import { formatBytes } from "@/utils/formatting";
 import { cn } from "@/utils/cn";
 
 type DeviceInfoViewProps = {
   info: DeviceInfo;
+  capabilities: DeviceCapabilities | null;
 };
 
 function nullableValue(value: string | number | null): string {
@@ -59,6 +61,7 @@ function isCharging(info: DeviceInfo): boolean {
 
 export function DeviceInfoView(props: DeviceInfoViewProps): ReactElement {
   const info: DeviceInfo = props.info;
+  const capabilities: DeviceCapabilities | null = props.capabilities;
 
   return (
     <div className="space-y-6">
@@ -92,6 +95,11 @@ export function DeviceInfoView(props: DeviceInfoViewProps): ReactElement {
             info.general.imeis.map((imei, i) => (
               <InfoRow key={i} label={`IMEI ${i + 1}`} value={imei} />
             ))
+          ) : capabilities !== null && capabilities.imeiReadable === false ? (
+            <InfoRow
+              label="IMEI"
+              value="Not readable on this Android version"
+            />
           ) : (
             <InfoRow label="IMEI" value="Unavailable" />
           )}

@@ -19,6 +19,10 @@
   - Destek varsa: `pm clear --cache-only <pkg>`.
   - Destek yoksa + root varsa: güvenli alternatif `su -c rm -rf /data/data/<pkg>/cache` (yalnızca cache, asla tüm veri).
   - Destek yoksa + root yoksa: backend açık hata döndürür; frontend “Clear cache” butonunu gizler (capability tabanlı).
+- **Faz 3 — IMEI sürüm + root stratejisi.**
+  - API 29+ & root’suz: IMEI okuma komutları hiç çalıştırılmaz (hız + log gürültüsü); UI “Not readable on this Android version” gösterir.
+  - API 29+ & root’lu: önce `su -c service call iphonesubinfo`, sonra mevcut fallback’ler.
+  - OEM prop listesi genişletildi (`ro.vendor.ril.imei`).
 - compat modülü için birim testler (API seviyesi eşlemesi, strateji sıralaması, getprop/storage parser'ları).
 
 ### Changed

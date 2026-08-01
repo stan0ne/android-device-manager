@@ -4,7 +4,9 @@ import { EmptyState } from "@/components/common/empty-state";
 import { ErrorView } from "@/components/common/error-view";
 import { LoadingView } from "@/components/common/loading-view";
 import { DeviceInfoView } from "@/components/device/device-info-view";
+import { useAdbStore } from "@/stores/adb-store";
 import { useDeviceInfoStore } from "@/stores/device-info-store";
+import type { DeviceCapabilities } from "@/types/device-capabilities";
 import type { DeviceInfoState } from "@/types/device-info";
 
 export function DeviceInfoPage(): ReactElement {
@@ -12,6 +14,7 @@ export function DeviceInfoPage(): ReactElement {
   const deviceInfoState: DeviceInfoState | null = useDeviceInfoStore((state) => state.state);
   const error = useDeviceInfoStore((state) => state.error);
   const load: () => Promise<void> = useDeviceInfoStore((state) => state.load);
+  const capabilities: DeviceCapabilities | null = useAdbStore((state) => state.capabilities);
 
   useEffect(() => {
     if (status !== "ready") {
@@ -30,7 +33,7 @@ export function DeviceInfoPage(): ReactElement {
   if (deviceInfoState?.info !== undefined && deviceInfoState.info !== null) {
     return (
       <div className="h-full overflow-auto p-6">
-        <DeviceInfoView info={deviceInfoState.info} />
+        <DeviceInfoView capabilities={capabilities} info={deviceInfoState.info} />
       </div>
     );
   }
