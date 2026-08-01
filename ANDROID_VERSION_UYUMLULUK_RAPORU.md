@@ -291,18 +291,24 @@ Gerçek cihazda her sürümü test etmek zor olduğundan, **üç katmanlı** yak
 - Sonuç: 8/8 API'de core işlevler çalışıyor; tek fark API 34+ clear-cache davranışı (yazılımda ele alındı).
 
 ### 7.3 Gerçek cihaz matrisi (mümkün olduğunca)
-- Kullanıcının elindeki cihazlar (loglardan bir Android 12 OnePlus cihaz mevcut).
-- Root’lu ve root’suz senaryolar.
-- OEM çeşitliliği (MIUI, OneUI, stock) — özellikle `pm clear --cache-only` ve IMEI davranışları için.
+- **Test cihazı 1:** `be6e3071` — Redmi Note 9 Pro (joyeuse), **MIUI 14, Android 12 (API 31), root'suz**.
+  - Duman testi (`scripts/smoke_matrix.sh`): **29 PASS / 0 FAIL / 3 SKIP** (root yok → SKIP; `pm help`'te `--cache-only` listelenmiyor → SKIP; IMEI dumpsys emülatörde boş → SKIP).
+  - **IMEI:** dumpsys iphonesubinfo boş/engelli (beklenen, API 29+); **getprop fallback'i çalışıyor** → `ro.ril.miui.imei1 = 861648006459162` okundu (Faz 3 fix'i gerçek cihazda doğrulandı).
+  - **`pm clear --cache-only`:** MIUI `CLEAR_APP_USER_DATA` iznini engelliyor → **SecurityException** (probe dahil). `cache_only_probe_accepted` bunu `Some(false)` yapar → capability `false`, root yoksa açık hata; root varsa `rm -rf cache` fallback'i. (UI: buton aktif, tıklanınca gerçek hata — `1c960d7` kararı.)
+  - **File manager:** boşluklu path'lerde mkdir/push/pull/rm tam çalışıyor (`shell_quote` fix'i doğrulandı).
+  - **Capability tespiti:** API 31 + root yok + IMEI prop var → `imei_readable = true`, `supports_show_label = true`, `supports_cache_only_clear = false`.
+- Henüz test edilmedi: OneUI (Samsung), stock Pixel, root'lu cihaz, API 24–26 gerçek cihaz (emülatörde doğrulandı).
 
 ### 7.4 Uyumluluk doğrulama matrisi (Faz 0 çıktısı)
 - `compat::capabilities` her test cihazında doldurulup kaydedilir; beklenen vs. gerçek yetenek tablosu oluşturulur.
+- **Kısmi tamamlandı:** Emülatör matrisi (7.2) + gerçek cihaz `be6e3071` (7.3). Beklenen vs. gerçek:
+  - API 31 MIUI root'suz: `imei_readable=true` (getprop), `supports_cache_only_clear=false` (SecurityException), `root_available=false`, storage root'ları mount'tan bulunuyor — hepsi kod yolundan doğrulanan gerçek sonuçlarla eşleşiyor.
 
 ---
 
 ## 8. Riskler ve Varsayımlar
 
-- **R1 — Android’in kendi kısıtları (çözülemez):** IMEI (API 29+ root’suz), bazı bölümlere shell erişimi (API 31+ `/product`). Bunlar “çözüm” değil **grasiyel ele alınma** gerektirir; UI bilgilendirmesi yeterli.
+- **R1 — Android’in kendi kısıtları (çözülemez):** IMEI (API 29+ root’suz), bazı bölümlere shell erişimi (API 31+ `/product`). Bunlar “çözüm” değil **grasiyel ele alınma** gerektirir; UI bilgilendirmesi yeterli. *(Gerçek cihazda doğrulandı: MIUI API 31 root'suzda IMEI getprop fallback'iyle okunuyor; dumpsys yolu engelli.)*
 - **R2 — `pm clear --cache-only` belirsizliği:** Emülatör matrisinde doğrulandı (7.2): API ≤33'te çalışıyor, API 34+'ta asılıyor. Uygulama API 34+'ta probe'u atlayıp capability'yi `false` yapıyor; root varsa güvenli alternatif (`rm -rf /data/data/<pkg>/cache`) kullanılıyor.
 - **R3 — OEM fragmanları:** MIUI/OneUI/EMUI `pm`/`dumpsys` çıktılarını bozabilir; fixture’lar çeşitli OEM’lerden toplanmalı.
 - **R4 — ADB host sürümü:** Eski `adb` + yeni cihaz uyumsuzluğu olabilir; mevcut `adb version` okuması zaten var, uyarı eklenebilir.
