@@ -229,11 +229,12 @@ impl<'a> DeviceInfoReader<'a> {
         api_level: AndroidApiLevel,
         root_available: bool,
     ) -> Vec<String> {
-        // API 29+ (Android 10+) blocks IMEI reads for the shell user unless root
-        // is available (Faz 3). Skip the pointless, noisy commands entirely.
-        if api_level.imei_shell_blocked() && !root_available {
-            return Vec::new();
-        }
+        // API 29+ (Android 10+) blocks `dumpsys iphonesubinfo` / `service call
+        // iphonesubinfo` for the shell user unless root is available (Faz 3).
+        // Skip those noisy, doomed commands — BUT the getprop-based fallbacks
+        // below (MIUI ro.ril.miui.imei*, persist.radio.*) need no root and are
+        // unaffected, so keep running them on every version.
+        let shell_imei_blocked: bool = api_level.imei_shell_blocked() && !root_available;
 
         let mut imeis: Vec<String> = Vec::new();
 
@@ -254,31 +255,33 @@ impl<'a> DeviceInfoReader<'a> {
             }
         }
 
-        if let Some(output) = self
-            .shell_allow_failure(executable, serial_number, "dumpsys iphonesubinfo")
-            .await
-        {
-            let parsed = parse_dumpsys_imeis(&output);
-            if !parsed.is_empty() {
-                imeis = parsed;
-            }
-        }
-
-        if imeis.is_empty() && !root_available {
+        if !shell_imei_blocked {
             if let Some(output) = self
-                .shell_allow_failure(executable, serial_number, "service call iphonesubinfo 1")
+                .shell_allow_failure(executable, serial_number, "dumpsys iphonesubinfo")
                 .await
             {
-                if let Some(imei) = parse_service_call_imei(&output) {
-                    imeis.push(imei);
+                let parsed = parse_dumpsys_imeis(&output);
+                if !parsed.is_empty() {
+                    imeis = parsed;
                 }
             }
-            if let Some(output) = self
-                .shell_allow_failure(executable, serial_number, "service call iphonesubinfo 2")
-                .await
-            {
-                if let Some(imei) = parse_service_call_imei(&output) {
-                    imeis.push(imei);
+
+            if imeis.is_empty() && !root_available {
+                if let Some(output) = self
+                    .shell_allow_failure(executable, serial_number, "service call iphonesubinfo 1")
+                    .await
+                {
+                    if let Some(imei) = parse_service_call_imei(&output) {
+                        imeis.push(imei);
+                    }
+                }
+                if let Some(output) = self
+                    .shell_allow_failure(executable, serial_number, "service call iphonesubinfo 2")
+                    .await
+                {
+                    if let Some(imei) = parse_service_call_imei(&output) {
+                        imeis.push(imei);
+                    }
                 }
             }
         }

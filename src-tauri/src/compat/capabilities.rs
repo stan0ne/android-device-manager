@@ -68,10 +68,34 @@ impl DeviceCapabilities {
             root_available,
             supports_show_label: api_level.supports_show_label(),
             supports_cache_only_clear,
-            imei_readable: !api_level.imei_shell_blocked() || root_available,
+            imei_readable: !api_level.imei_shell_blocked()
+                || root_available
+                || has_getprop_imei_source(&props),
             storage_roots,
         })
     }
+}
+
+/// Whether any getprop key that commonly carries an IMEI is populated.
+///
+/// On API 29+ without root the privileged IMEI services are blocked, but
+/// OEM props (`ro.ril.miui.imei*`, `persist.radio.imei*`, `ro.vendor.ril.imei`)
+/// are plain `getprop` reads and stay readable (Faz 3 follow-up).
+fn has_getprop_imei_source(props: &HashMap<String, String>) -> bool {
+    const KEYS: &[&str] = &[
+        "ro.ril.miui.imei0",
+        "ro.ril.miui.imei1",
+        "persist.radio.imei1",
+        "persist.radio.imei2",
+        "ro.vendor.ril.imei",
+    ];
+
+    KEYS.iter().any(|key| {
+        props
+            .get(*key)
+            .map(|value| value.trim().len() >= 14)
+            .unwrap_or(false)
+    })
 }
 
 /// Run `getprop` and parse `[key]: [value]` lines into a map.
@@ -329,6 +353,30 @@ mod tests {
         assert!(!is_real_storage_root("/mnt/runtime/default/emulated/0"));
         assert!(!is_real_storage_root("/mnt/user/0/primary"));
         assert!(!is_real_storage_root("/mnt/runtime/full/emulated/0"));
+    }
+
+    #[test]
+    fn getprop_imei_source_detects_miui_props() {
+        let mut props: HashMap<String, String> = HashMap::new();
+        assert!(!has_getprop_imei_source(&props));
+
+        props.insert("ro.ril.miui.imei1".to_string(), "861648006459162".to_string());
+        assert!(has_getprop_imei_source(&props));
+
+        props.insert("persist.radio.imei2".to_string(), "35xxxxxxxxxxxxx".to_string());
+        assert!(has_getprop_imei_source(&props));
+    }
+
+    #[test]
+    fn getprop_imei_source_ignores_empty_or_short_values() {
+        let mut props: HashMap<String, String> = HashMap::from([
+            ("ro.ril.miui.imei0".to_string(), "0".to_string()),
+            ("ro.vendor.ril.imei".to_string(), "".to_string()),
+        ]);
+        assert!(!has_getprop_imei_source(&props));
+
+        props.insert("persist.radio.imei1".to_string(), "1234".to_string());
+        assert!(!has_getprop_imei_source(&props));
     }
 
     #[test]
