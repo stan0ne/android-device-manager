@@ -25,15 +25,16 @@ export function AppDialog(props: AppDialogProps): ReactElement | null {
 
   const app: InstalledApp = props.app;
 
-  // `pm clear --cache-only` is not available everywhere (Faz 2): disable the
-  // action with a hint when it is unsupported and there is no root fallback.
-  const cacheClearable =
-    capabilities === null ||
-    capabilities.supportsCacheOnlyClear ||
-    capabilities.rootAvailable;
-  const cacheClearHint = cacheClearable
-    ? undefined
-    : `Cache clearing is blocked on this device: Android ${capabilities?.androidRelease ?? "unknown"} (API ${capabilities?.apiLevel ?? "?"}) does not allow the shell user to run "pm clear" (CLEAR_APP_USER_DATA permission), and there is no root access.`;
+  // `pm clear --cache-only` is not available on every ROM (Faz 2). The action
+  // stays clickable so the real result (success or the device's actual error)
+  // is shown; the capability only adds a hint when the shell user is expected
+  // to be blocked without root.
+  const cacheClearHint =
+    capabilities !== null &&
+    !capabilities.supportsCacheOnlyClear &&
+    !capabilities.rootAvailable
+      ? `Cache clearing may be blocked on this device: Android ${capabilities.androidRelease} (API ${capabilities.apiLevel}) does not allow the shell user to run "pm clear" (CLEAR_APP_USER_DATA permission), and there is no root access.`
+      : undefined;
 
   function runAction(action: AppAction): void {
     enqueue(action, app.packageName, app.appName);
@@ -96,7 +97,6 @@ export function AppDialog(props: AppDialogProps): ReactElement | null {
               <ActionButton
                 action="clear_cache"
                 destructive
-                disabled={!cacheClearable}
                 hint={cacheClearHint}
                 icon={<Eraser className="h-4 w-4" aria-hidden="true" />}
                 label="Clear cache"
