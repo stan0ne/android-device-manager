@@ -2,11 +2,13 @@ import { create } from "zustand";
 import {
   clearCustomAdbPath,
   getAdbSettings,
+  getDeviceCapabilities,
   reconnectDevice,
   refreshAdbState,
   setCustomAdbPath,
 } from "@/services/tauri-commands";
 import type { AdbSettings, AdbState } from "@/types/adb";
+import type { DeviceCapabilities } from "@/types/device-capabilities";
 import type { AppError } from "@/types/errors";
 
 type AdbStoreStatus = "idle" | "loading" | "ready" | "error";
@@ -15,6 +17,7 @@ type AdbStore = {
   status: AdbStoreStatus;
   settings: AdbSettings | null;
   state: AdbState | null;
+  capabilities: DeviceCapabilities | null;
   error: AppError | null;
   load: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -22,6 +25,23 @@ type AdbStore = {
   setCustomPath: (path: string) => Promise<void>;
   clearCustomPath: () => Promise<void>;
 };
+
+/**
+ * Fetch device capabilities only when a device is connected. Capabilities
+ * probing runs ADB shell commands, so it is skipped for non-connected states
+ * and failures are swallowed (capabilities stay null, UI degrades gracefully).
+ */
+async function loadCapabilitiesIfConnected(state: AdbState): Promise<DeviceCapabilities | null> {
+  if (state.status !== "connected") {
+    return null;
+  }
+
+  try {
+    return await getDeviceCapabilities();
+  } catch {
+    return null;
+  }
+}
 
 function asAppError(error: unknown): AppError {
   if (typeof error === "object" && error !== null && "code" in error) {
@@ -55,6 +75,7 @@ export const useAdbStore = create<AdbStore>((set) => ({
   status: "idle",
   settings: null,
   state: null,
+  capabilities: null,
   error: null,
   load: async () => {
     set({ status: "loading", error: null });
@@ -62,8 +83,9 @@ export const useAdbStore = create<AdbStore>((set) => ({
     try {
       const settings: AdbSettings = await getAdbSettings();
       const state: AdbState = await refreshAdbState();
+      const capabilities: DeviceCapabilities | null = await loadCapabilitiesIfConnected(state);
 
-      set({ settings, state, status: "ready", error: null });
+      set({ settings, state, capabilities, status: "ready", error: null });
     } catch (error: unknown) {
       set({ status: "error", error: asAppError(error) });
     }
@@ -73,8 +95,9 @@ export const useAdbStore = create<AdbStore>((set) => ({
 
     try {
       const state: AdbState = await refreshAdbState();
+      const capabilities: DeviceCapabilities | null = await loadCapabilitiesIfConnected(state);
 
-      set({ state, status: "ready", error: null });
+      set({ state, capabilities, status: "ready", error: null });
     } catch (error: unknown) {
       set({ status: "error", error: asAppError(error) });
     }
@@ -84,8 +107,9 @@ export const useAdbStore = create<AdbStore>((set) => ({
 
     try {
       const state: AdbState = await reconnectDevice();
+      const capabilities: DeviceCapabilities | null = await loadCapabilitiesIfConnected(state);
 
-      set({ state, status: "ready", error: null });
+      set({ state, capabilities, status: "ready", error: null });
     } catch (error: unknown) {
       set({ status: "error", error: asAppError(error) });
     }
@@ -96,8 +120,9 @@ export const useAdbStore = create<AdbStore>((set) => ({
     try {
       const state: AdbState = await setCustomAdbPath(path);
       const settings: AdbSettings = await getAdbSettings();
+      const capabilities: DeviceCapabilities | null = await loadCapabilitiesIfConnected(state);
 
-      set({ settings, state, status: "ready", error: null });
+      set({ settings, state, capabilities, status: "ready", error: null });
     } catch (error: unknown) {
       set({ status: "error", error: asAppError(error) });
     }
@@ -108,8 +133,9 @@ export const useAdbStore = create<AdbStore>((set) => ({
     try {
       const state: AdbState = await clearCustomAdbPath();
       const settings: AdbSettings = await getAdbSettings();
+      const capabilities: DeviceCapabilities | null = await loadCapabilitiesIfConnected(state);
 
-      set({ settings, state, status: "ready", error: null });
+      set({ settings, state, capabilities, status: "ready", error: null });
     } catch (error: unknown) {
       set({ status: "error", error: asAppError(error) });
     }

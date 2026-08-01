@@ -2,7 +2,20 @@ import type { ReactElement } from "react";
 import { Smartphone, X } from "lucide-react";
 import { useUiStore } from "@/stores/ui-store";
 
-const changelog = `## [1.0.0] — 2026-07-14
+const changelog = `## [1.1.0] — 2026-08-01
+
+### Added
+- Android 7 (API 24) desteği — minimum sürüm Android 8'den 7'ye indirildi
+- compat uyumluluk katmanı: merkezi Android sürüm algılama + DeviceCapabilities
+  (api level, root, supports_show_label, supports_cache_only_clear, imei_readable, storage_roots)
+- get_device_capabilities komutu + frontend adb-store entegrasyonu
+- LabelStrategy iskeleti (Faz 1 etiket çözümleme için)
+
+### Changed
+- SPEC minimum Android 8 → Android 7
+- adb-store capabilities alanı ekledi; tüm state güncellemelerinde yenilenir
+
+## [1.0.0] — 2026-07-14
 
 ### Added
 - IMEI support — Device Info now shows IMEI numbers (dumpsys/service call/MIUI getprop fallback)
@@ -50,7 +63,7 @@ export function AboutDialog(): ReactElement | null {
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="text-base font-semibold">Android Device Manager Professional</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">Version 1.0.0</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Version 1.1.0</p>
           </div>
           <button
             aria-label="Close"

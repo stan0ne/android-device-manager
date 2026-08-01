@@ -13,7 +13,7 @@ The application must work on:
 
 Minimum supported Android version:
 
-Android 8 (API 26)
+Android 7 (API 24)
 
 Root is NOT required, but if the connected device has root access, additional features should automatically become available.
 

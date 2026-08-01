@@ -1,6 +1,7 @@
 pub mod adb;
 pub mod apps;
 pub mod commands;
+pub mod compat;
 pub mod device;
 pub mod errors;
 pub mod files;
@@ -18,6 +19,7 @@ pub fn run() {
             commands::clear_custom_adb_path,
             commands::get_dashboard_state,
             commands::get_device_info_state,
+            commands::get_device_capabilities,
             commands::list_installed_apps,
             commands::get_installed_app,
             commands::set_app_enabled,

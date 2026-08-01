@@ -11,6 +11,7 @@ use crate::adb::types::{
 use crate::apps::actions::AppActionRunner;
 use crate::apps::list::AppListReader;
 use crate::apps::types::{AppFilter, AppSort, InstalledApp};
+use crate::compat::capabilities::DeviceCapabilities;
 use crate::errors::AppError;
 use crate::files::actions::{detect_root, FileActionRunner};
 use crate::files::browser::{is_allowed, roots, FileBrowser};
@@ -338,6 +339,20 @@ impl AdbClient {
 
         let transfer: FileTransfer = FileTransfer::new(self.command_runner());
         transfer.download_file(app, &executable, &device, &device_path).await
+    }
+
+    /// Detect the connected device's Android version and runtime capabilities
+    /// (root, supported commands, IMEI readability, storage roots).
+    ///
+    /// Only valid while a device is connected; callers should invoke this once
+    /// per connection and cache the result on the frontend.
+    pub async fn device_capabilities(
+        &self,
+        app: &AppHandle,
+    ) -> Result<DeviceCapabilities, AppError> {
+        let (executable, device) = self.resolve_target(app).await?;
+
+        DeviceCapabilities::detect(self.command_runner(), &executable, &device).await
     }
 }
 

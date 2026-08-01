@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.1.0] — 2026-08-01
+
+### Added
+- **Android 7 (API 24) desteği** — minimum desteklenen sürüm Android 8'den (API 26) Android 7'ye indirildi.
+- **`compat` uyumluluk katmanı** — merkezi Android sürüm algılama ve yetenek tespiti. Mevcut dağınık ad-hoc fallback'lerin yerine tek karar noktası:
+  - `AndroidApiLevel` (`ro.build.version.sdk` tespiti + sürüm kapıları: `supports_show_label` API 30+, `imei_shell_blocked` API 29+).
+  - `DeviceCapabilities` (api level, android release, root, `supports_show_label`, `supports_cache_only_clear` [runtime `pm help` yoklaması], `imei_readable`, `storage_roots`).
+  - `LabelStrategy` iskeleti (Faz 1 etiket çözümleme için sıralı strateji listesi: ShowLabel / DumpsysApplicationInfo / ApkPullWithRoot / PrettyPackageName).
+- **`get_device_capabilities` komutu** — frontend bağlantı kurunca bir kez çağırır; `adb-store` capabilities'ı önbelleğe alır. Connected değilse atlanır, hata durumunda null'a düşer (UI grasiyel degrades).
+- compat modülü için birim testler (API seviyesi eşlemesi, strateji sıralaması, getprop/storage parser'ları).
+
+### Changed
+- **SPEC.md minimum Android 8 → Android 7** (API 26 → API 24).
+- `adb-store` artık `capabilities: DeviceCapabilities | null` alanı içeriyor; tüm ADB state güncellemelerinde (load/refresh/reconnect/setCustomPath/clearCustomPath) connected cihaz varsa capabilities yenileniyor.
+
 ## [1.0.0] — 2026-07-14
 
 ### Added

@@ -45,7 +45,7 @@ dependencies = [
 
 [[package]]
 name = "android-app-wiz"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "base64 0.22.1",
  "futures",

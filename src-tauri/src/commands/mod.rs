@@ -6,6 +6,7 @@ use crate::adb::types::{AdbSettings, AdbState};
 use crate::apps::types::{AppFilter, AppSort, InstalledApp};
 use crate::device::dashboard::DashboardState;
 use crate::device::info::DeviceInfoState;
+use crate::compat::capabilities::DeviceCapabilities;
 use crate::errors::AppError;
 use crate::files::types::{FileContent, FileEntry, FileManagerState};
 
@@ -70,6 +71,11 @@ pub async fn get_device_info_state(app: AppHandle) -> Result<DeviceInfoState, Ap
     let client: AdbClient = AdbClient::new();
 
     client.device_info_state(&app).await
+}
+
+#[tauri::command]
+pub async fn get_device_capabilities(app: AppHandle) -> Result<DeviceCapabilities, AppError> {
+    AdbClient::new().device_capabilities(&app).await
 }
 
 #[tauri::command]
