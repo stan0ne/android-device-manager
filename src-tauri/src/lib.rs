@@ -19,6 +19,7 @@ pub fn run() {
             commands::clear_custom_adb_path,
             commands::get_dashboard_state,
             commands::get_device_info_state,
+            commands::get_device_usage,
             commands::get_device_capabilities,
             commands::list_installed_apps,
             commands::get_installed_app,

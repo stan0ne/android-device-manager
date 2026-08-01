@@ -16,13 +16,14 @@ import { InfoRow } from "@/components/device/info-row";
 import { Card } from "@/components/ui/card";
 import type { BootloaderStatus, RootStatus } from "@/types/dashboard";
 import type { DeviceCapabilities } from "@/types/device-capabilities";
-import type { DeviceInfo } from "@/types/device-info";
+import type { DeviceInfo, DeviceUsage, RamInfo } from "@/types/device-info";
 import { formatBytes } from "@/utils/formatting";
 import { cn } from "@/utils/cn";
 
 type DeviceInfoViewProps = {
   info: DeviceInfo;
   capabilities: DeviceCapabilities | null;
+  usage: DeviceUsage | null;
 };
 
 function nullableValue(value: string | number | null): string {
@@ -40,9 +41,10 @@ function labelBootloaderStatus(value: BootloaderStatus): string {
   return "Unknown";
 }
 
-function ramUsagePercent(info: DeviceInfo): number | null {
-  if (info.ram === null) return null;
-  return Math.round((1 - info.ram.availableBytes / info.ram.totalBytes) * 100);
+function ramUsagePercent(info: DeviceInfo, usageRam: RamInfo | null): number | null {
+  const ram: RamInfo | null = usageRam ?? info.ram;
+  if (ram === null) return null;
+  return Math.round((1 - ram.availableBytes / ram.totalBytes) * 100);
 }
 
 function storageUsagePercent(info: DeviceInfo): number | null {
@@ -62,6 +64,11 @@ function isCharging(info: DeviceInfo): boolean {
 export function DeviceInfoView(props: DeviceInfoViewProps): ReactElement {
   const info: DeviceInfo = props.info;
   const capabilities: DeviceCapabilities | null = props.capabilities;
+  const usage: DeviceUsage | null = props.usage;
+
+  const liveRam: RamInfo | null = usage?.ram ?? info.ram;
+  const ramPercent: number | null = ramUsagePercent(info, usage?.ram ?? null);
+  const cpuPercent: number | null = usage?.cpuUsagePercent ?? null;
 
   return (
     <div className="space-y-6">
@@ -120,28 +127,47 @@ export function DeviceInfoView(props: DeviceInfoViewProps): ReactElement {
         <InfoCard accent="emerald" icon={<Microchip className="h-5 w-5" aria-hidden="true" />} title="CPU">
           <InfoRow label="Architecture" value={info.cpu.architecture} />
           <InfoRow label="Supported ABIs" value={info.cpu.supportedAbis.join(", ")} />
+          {cpuPercent !== null && (
+            <div className="mt-2">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Usage</span>
+                <span>{cpuPercent.toFixed(0)}%</span>
+              </div>
+              <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-all",
+                    cpuPercent > 80 ? "bg-destructive" : "bg-emerald-500",
+                  )}
+                  style={{ width: `${cpuPercent}%` }}
+                />
+              </div>
+            </div>
+          )}
         </InfoCard>
 
         <InfoCard accent="amber" icon={<MemoryStick className="h-5 w-5" aria-hidden="true" />} title="RAM">
-          {info.ram ? (
+          {liveRam ? (
             <>
-              <InfoRow label="Total" value={formatBytes(info.ram.totalBytes)} />
-              <InfoRow label="Available" value={formatBytes(info.ram.availableBytes)} />
-              <div className="mt-2">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Usage</span>
-                  <span>{ramUsagePercent(info)}%</span>
+              <InfoRow label="Total" value={formatBytes(liveRam.totalBytes)} />
+              <InfoRow label="Available" value={formatBytes(liveRam.availableBytes)} />
+              {ramPercent !== null && (
+                <div className="mt-2">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>Usage</span>
+                    <span>{ramPercent}%</span>
+                  </div>
+                  <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className={cn(
+                        "h-full rounded-full transition-all",
+                        ramPercent > 80 ? "bg-destructive" : "bg-amber-500",
+                      )}
+                      style={{ width: `${ramPercent}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-muted">
-                  <div
-                    className={cn(
-                      "h-full rounded-full transition-all",
-                      ramUsagePercent(info)! > 80 ? "bg-destructive" : "bg-amber-500",
-                    )}
-                    style={{ width: `${ramUsagePercent(info)}%` }}
-                  />
-                </div>
-              </div>
+              )}
             </>
           ) : (
             <InfoRow label="Available" value="Unavailable" />

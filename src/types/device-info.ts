@@ -65,3 +65,8 @@ export type DeviceInfoState = {
   adbState: AdbState;
   info: DeviceInfo | null;
 };
+
+export type DeviceUsage = {
+  cpuUsagePercent: number | null;
+  ram: RamInfo | null;
+};

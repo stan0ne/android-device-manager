@@ -537,6 +537,8 @@ Kaynak: `.claude/CLAUDE.md`
 - **F5 — `dumpsys package` parser ✅ (Faz 4):** çıktı formatı sürümlere/OEM'lere göre değişiyor; çok-formatlı parser + fixture testleri ile sağlamlaştırıldı.
 - **F6 — Depolama kökleri ✅ (Faz 5):** statik `/sdcard`+`/storage/emulated/0` yerine `mount` çıktısından dinamik `/storage/*` ve `/mnt/*` kökleri (adoptable SD/OTG dahil); root'suz erişim `is_allowed` ile genişletildi.
 - **Yeni bulgu — File manager boşluklu path'ler ✅:** shell'e gömülen path'ler (`ls -laL`, `rm -rf`, `mkdir -p`) `shell_quote` ile tırnaklanıyor; boşluklu dosya adları artık silinebiliyor (API 24–35 doğrulandı).
+- **Yeni bulgu — GSI/Samsung IMEI `service call` imzası ✅:** root'lu cihazlarda imzasız `service call iphonesubinfo 1` → `fffffffc` (hata); doğru imza `s16 <callingPackage> i32 <subId>` (ör. `s16 com.android.phone i32 0`). Phh-Treble GSI'lı Samsung tablette (SM-T517, API 32) IMEI yalnızca bu imzayla okunuyor — getprop/dumpsys boş. `parse_service_call_imei` parcel başlık word'lerini (`00000000`/`0000000f`) atlayacak şekilde güncellendi.
+- **Yeni özellik — Device Info canlı CPU/RAM kullanımı ✅:** `get_device_usage` komutu `/proc/stat` delta'sından CPU yüzdesi (0.2s arayla iki örnek, per-core satırları yok sayılır) + `/proc/meminfo`'dan RAM döndürür; Device Info sayfası 5 sn'de bir yeniler. Statik bilgi sayfayı yeniden yüklemeye gerek kalmadan güncellenir.
 
 ### İnce tutarsızlıklar
 - `FileNotify` frontend tipinde `id` alanı var, Rust’ta yok (store kendi id üretiyor — çalışıyor).

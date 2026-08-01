@@ -50,6 +50,13 @@ pub struct RamInfo {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct DeviceUsage {
+    pub cpu_usage_percent: Option<f64>,
+    pub ram: Option<RamInfo>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct StorageInfo {
     pub total_bytes: u64,
     pub available_bytes: u64,
@@ -203,6 +210,35 @@ impl<'a> DeviceInfoReader<'a> {
         })
     }
 
+    pub async fn read_usage(
+        &self,
+        executable: &AdbExecutable,
+        device: &AdbDevice,
+    ) -> Result<DeviceUsage, AppError> {
+        let ram: Option<RamInfo> = self
+            .shell(executable, &device.serial_number, "cat /proc/meminfo")
+            .await
+            .ok()
+            .and_then(|output| parse_ram_info(&output));
+
+        // Sample /proc/stat twice with a small gap in a single shell call; the
+        // per-core lines are ignored (we only use the aggregate `cpu ` line).
+        let cpu_usage_percent: Option<f64> = self
+            .shell(
+                executable,
+                &device.serial_number,
+                "cat /proc/stat; sleep 0.2; cat /proc/stat",
+            )
+            .await
+            .ok()
+            .and_then(|output| parse_cpu_usage(&output));
+
+        Ok(DeviceUsage {
+            cpu_usage_percent,
+            ram,
+        })
+    }
+
     async fn detect_root(
         &self,
         executable: &AdbExecutable,
@@ -265,13 +301,23 @@ impl<'a> DeviceInfoReader<'a> {
 
         if root_available {
             // Rooted: try the privileged binder call first (also works on API 29+).
-            for service in ["service call iphonesubinfo 1", "service call iphonesubinfo 2"] {
+            // `IPhoneSubInfo.getDeviceIdForSubscriber` requires a calling package
+            // (s16) followed by the sub id (i32) — without them (or with the
+            // wrong order) the binder returns `fffffffc` (hata) and the IMEI is
+            // unreachable. GSI ROMs (e.g. Phh-Treble on Samsung tablets) expose
+            // the IMEI this way while `getprop`/`dumpsys iphonesubinfo` are empty.
+            for service in [
+                "service call iphonesubinfo 1 s16 com.android.phone i32 0",
+                "service call iphonesubinfo 1 s16 com.android.shell i32 0",
+                "service call iphonesubinfo 1",
+            ] {
                 if let Some(output) = self
                     .shell_allow_failure(executable, serial_number, &format!("su -c {service}"))
                     .await
                 {
                     if let Some(imei) = parse_service_call_imei(&output) {
                         imeis.push(imei);
+                        break;
                     }
                 }
             }
@@ -373,6 +419,41 @@ impl AdbClient {
             adb_state,
             info: Some(info),
         })
+    }
+
+    pub async fn device_usage(
+        &self,
+        app: &tauri::AppHandle,
+    ) -> Result<DeviceUsage, AppError> {
+        let adb_state: AdbState = self.state(app).await?;
+
+        if adb_state.status != AdbConnectionStatus::Connected {
+            return Err(AppError::Parse {
+                message: "No connected device to measure usage from.".to_string(),
+                command_output: String::new(),
+            });
+        }
+
+        let executable: AdbExecutable =
+            adb_state
+                .executable
+                .clone()
+                .ok_or_else(|| AppError::Parse {
+                    message: "ADB executable was missing from the connected state.".to_string(),
+                    command_output: String::new(),
+                })?;
+        let device: AdbDevice =
+            adb_state
+                .selected_device
+                .clone()
+                .ok_or_else(|| AppError::Parse {
+                    message: "Connected ADB state did not include an active device.".to_string(),
+                    command_output: String::new(),
+                })?;
+        let reader: DeviceInfoReader = DeviceInfoReader::new(self.command_runner());
+        let usage: DeviceUsage = reader.read_usage(&executable, &device).await?;
+
+        Ok(usage)
     }
 }
 
@@ -510,9 +591,13 @@ fn parse_service_call_imei(output: &str) -> Option<String> {
         let code1 = u16::from_le_bytes([bytes[0], bytes[1]]);
         let code2 = u16::from_le_bytes([bytes[2], bytes[3]]);
 
+        // The binder reply may embed the parcel status word (0x00000000), the
+        // string length (0x0000000f) and a trailing terminator (0x00000000).
+        // Skip zero code units instead of bailing out on them, otherwise those
+        // header words would end the scan before the IMEI digits are reached.
         for code in [code1, code2] {
             if code == 0 {
-                return if imei.len() >= 14 { Some(imei) } else { None };
+                continue;
             }
             if let Some(ch) = char::from_u32(code as u32) {
                 if ch.is_ascii_digit() {
@@ -569,6 +654,50 @@ fn parse_meminfo_line(line: &str) -> Option<(String, u64)> {
     let value: u64 = parts.next()?.parse::<u64>().ok()?;
 
     Some((key, value))
+}
+
+/// Computes CPU usage percent from two `/proc/stat` samples captured ~0.2s
+/// apart. Only the aggregate `cpu ` line is considered; per-core `cpuN` lines
+/// are ignored. Returns `None` when fewer than two valid samples are present.
+fn parse_cpu_usage(output: &str) -> Option<f64> {
+    let samples: Vec<(u64, u64)> = output
+        .lines()
+        .filter_map(|line| {
+            let mut parts = line.split_whitespace();
+            if parts.next()? != "cpu" {
+                return None;
+            }
+            let values: Vec<u64> = parts.filter_map(|value| value.parse::<u64>().ok()).collect();
+
+            if values.len() < 4 {
+                return None;
+            }
+
+            let idle: u64 = values.get(3).copied().unwrap_or(0) + values.get(4).copied().unwrap_or(0);
+            let total: u64 = values.iter().sum();
+
+            Some((total, idle))
+        })
+        .take(2)
+        .collect();
+
+    let (first_total, first_idle) = *samples.first()?;
+    let (second_total, second_idle) = *samples.get(1)?;
+
+    if second_total <= first_total {
+        return None;
+    }
+
+    let total_delta: u64 = second_total - first_total;
+    let idle_delta: u64 = second_idle - first_idle;
+
+    if total_delta == 0 {
+        return None;
+    }
+
+    let used: f64 = (total_delta - idle_delta) as f64 / total_delta as f64;
+
+    Some((used * 100.0).clamp(0.0, 100.0))
 }
 
 fn parse_battery_info(output: &str) -> BatteryInfo {
@@ -633,9 +762,42 @@ mod tests {
 
     use crate::device::dashboard::BootloaderStatus;
     use crate::device::info::{
-        parse_battery_info, parse_bootloader_status, parse_getprop, parse_ram_info,
-        parse_storage_info, parse_supported_abis,
+        parse_battery_info, parse_bootloader_status, parse_cpu_usage, parse_getprop,
+        parse_ram_info, parse_service_call_imei, parse_storage_info, parse_supported_abis,
     };
+
+    #[test]
+    fn parse_service_call_imei_reads_gsi_parcel_output() {
+        let output = "Result: Parcel(\n  0x00000000: 00000000 0000000f 00350033 00320036 '........3.5.6.2.'\n  0x00000010: 00320035 00300031 00310030 00340031 '5.2.1.0.0.1.1.4.'\n  0x00000020: 00340039 00000038                   '9.4.8...        ')\n";
+
+        assert_eq!(
+            parse_service_call_imei(output).as_deref(),
+            Some("356252100114948")
+        );
+    }
+
+    #[test]
+    fn parse_cpu_usage_computes_delta_between_two_samples() {
+        let output = "cpu  50000 100 20000 80000 5000 0 0 0 0 0\n\
+cpu0 10000 20 4000 16000 1000 0 0 0 0 0\n\
+cpu1 10000 20 4000 16000 1000 0 0 0 0 0\n\
+cpu  60000 120 25000 85000 6000 0 0 0 0 0\n\
+cpu0 12000 24 5000 17000 1200 0 0 0 0 0\n";
+
+        let usage = parse_cpu_usage(output).expect("cpu usage should parse");
+
+        // idle0 = 80000 + 5000 = 85000, total0 = 155100
+        // idle1 = 85000 + 6000 = 91000, total1 = 176120
+        // deltas: total = 21020, idle = 6000
+        // used = (21020 - 6000) / 21020 = ~71.5%
+        assert!((usage - 71.46).abs() < 0.1);
+    }
+
+    #[test]
+    fn parse_cpu_usage_requires_two_samples() {
+        assert_eq!(parse_cpu_usage("cpu 1 2 3 4 5 0 0 0 0 0\n"), None);
+        assert_eq!(parse_cpu_usage(""), None);
+    }
 
     #[test]
     fn parse_supported_abis_reads_abilist() {

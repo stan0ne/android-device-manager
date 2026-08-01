@@ -14,6 +14,8 @@ export function DeviceInfoPage(): ReactElement {
   const deviceInfoState: DeviceInfoState | null = useDeviceInfoStore((state) => state.state);
   const error = useDeviceInfoStore((state) => state.error);
   const load: () => Promise<void> = useDeviceInfoStore((state) => state.load);
+  const refreshUsage: () => Promise<void> = useDeviceInfoStore((state) => state.refreshUsage);
+  const usage = useDeviceInfoStore((state) => state.usage);
   const capabilities: DeviceCapabilities | null = useAdbStore((state) => state.capabilities);
 
   useEffect(() => {
@@ -21,6 +23,19 @@ export function DeviceInfoPage(): ReactElement {
       void load();
     }
   }, [load, status]);
+
+  useEffect(() => {
+    if (status !== "ready") {
+      return;
+    }
+
+    void refreshUsage();
+    const interval: ReturnType<typeof setInterval> = setInterval(() => {
+      void refreshUsage();
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [refreshUsage, status]);
 
   if (status === "loading" || status === "idle") {
     return <LoadingView label="Loading device information..." />;
@@ -33,7 +48,7 @@ export function DeviceInfoPage(): ReactElement {
   if (deviceInfoState?.info !== undefined && deviceInfoState.info !== null) {
     return (
       <div className="h-full overflow-auto p-6">
-        <DeviceInfoView capabilities={capabilities} info={deviceInfoState.info} />
+        <DeviceInfoView capabilities={capabilities} info={deviceInfoState.info} usage={usage} />
       </div>
     );
   }

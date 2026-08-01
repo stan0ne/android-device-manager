@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { AdbSettings, AdbState } from "@/types/adb";
 import type { DashboardState } from "@/types/dashboard";
-import type { DeviceInfoState } from "@/types/device-info";
+import type { DeviceInfoState, DeviceUsage } from "@/types/device-info";
 import type { DeviceCapabilities } from "@/types/device-capabilities";
 import type { AppError } from "@/types/errors";
 import type { AppFilter, AppNotify, AppProgress, AppSort, AppAction, InstalledApp, AppLabelUpdate } from "@/types/apps";
@@ -83,6 +83,10 @@ export async function getDashboardState(): Promise<DashboardState> {
 
 export async function getDeviceInfoState(): Promise<DeviceInfoState> {
   return invokeCommand<DeviceInfoState>("get_device_info_state", {});
+}
+
+export async function getDeviceUsage(): Promise<DeviceUsage> {
+  return invokeCommand<DeviceUsage>("get_device_usage", {});
 }
 
 export async function getDeviceCapabilities(): Promise<DeviceCapabilities> {
