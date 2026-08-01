@@ -1,5 +1,7 @@
 # Android Device Manager Professional — Implementation Plan
 
+> ⚠️ **ARŞİVLENDİ (eski plan).** Bu doküman, projenin başlangıçtaki *uygulama planıydı*; **tüm milestone'lar (1–6) çoktan uygulandı ve test edildi** (bkz. `CHANGELOG.md`). Aktif geliştirme bağlamı için `PROJE_BAGLAM.md` ve `ANDROID_VERSION_UYUMLULUK_RAPORU.md`'yi kullanın. Aşağıdaki checklist'ler (Bölüm 5) uygulama öncesi taslaktır — kod güncel durumu yansıtmaz.
+
 > Status: **DRAFT — awaiting approval.** No application code has been written yet.
 > This plan covers the full project, but per instructions only **Milestone 5 (Application Manager)** will be implemented in the first approved pass.
 

@@ -24,6 +24,11 @@ const changelog = `## [1.1.0] — 2026-08-01
 - Faz 6 — hata mesajları + UI capability entegrasyonu: clear data hatalarına
   Android sürüm bağlamı, desteklenmeyen "Clear cache" disabled + tooltip,
   Dashboard "Compatibility" + Device Info "Supported Features" özet kartları
+- Faz 3 fix — MIUI getprop IMEI fallback'i API 29+ root'suzda da çalışıyor
+- Faz 6 fix — "Clear cache" butonu her zaman aktif (capability yalnızca tooltip)
+- File manager — boşluklu/özel karakterli dosya yolları fix'i (shell_quote)
+- Android 14+ (API 34+) uyumluluğu: pm clear --cache-only asılması ele alındı,
+  probe atlanır; emülatör matrisi (API 24→35) tamamlandı — scripts/smoke_matrix.sh
 
 ### Changed
 - SPEC minimum Android 8 → Android 7
