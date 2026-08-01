@@ -59,6 +59,8 @@ impl DeviceCapabilities {
         let root_available: bool = detect_root(runner, executable, device).await;
         let supports_cache_only_clear: bool =
             detect_cache_only_support(runner, executable, device).await;
+        let storage_roots: Vec<String> =
+            detect_storage_roots(runner, executable, device, root_available).await;
 
         Ok(Self {
             api_level: api_level.value(),
@@ -67,7 +69,7 @@ impl DeviceCapabilities {
             supports_show_label: api_level.supports_show_label(),
             supports_cache_only_clear,
             imei_readable: !api_level.imei_shell_blocked() || root_available,
-            storage_roots: default_storage_roots(root_available),
+            storage_roots,
         })
     }
 }
@@ -160,8 +162,40 @@ async fn detect_cache_only_support(
 
 /// Storage roots accessible without root, plus root-only roots when available.
 ///
-/// Currently mirrors `files::browser::roots`. A later (Faz 5) pass will make
-/// this dynamic via `mount` / `getprop ro.vold.*`.
+/// Dynamically discovers additional mount points (adoptable SD, OTG, secondary
+/// users) from `mount` output, falling back to the static defaults when the
+/// probe fails or yields nothing useful (Faz 5).
+async fn detect_storage_roots(
+    runner: &CommandRunner,
+    executable: &AdbExecutable,
+    device: &AdbDevice,
+    root_available: bool,
+) -> Vec<String> {
+    let mut roots: Vec<String> = default_storage_roots(root_available);
+
+    let args: Vec<String> = shell_command(&device.serial_number, "mount");
+    let output = match runner.run_allow_failure(&executable.path, &args).await {
+        Ok(value) => value,
+        Err(_) => return roots,
+    };
+
+    for line in output.stdout.lines() {
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        if fields.len() < 3 {
+            continue;
+        }
+        let mount_point: &str = fields[2];
+        if mount_point.starts_with("/storage/") || mount_point.starts_with("/mnt/") {
+            if !roots.iter().any(|root| root == mount_point) {
+                roots.push(mount_point.to_string());
+            }
+        }
+    }
+
+    roots
+}
+
+/// Static fallback used when dynamic probing is unavailable.
 fn default_storage_roots(root_available: bool) -> Vec<String> {
     let mut roots: Vec<String> = vec!["/sdcard".to_string(), "/storage/emulated/0".to_string()];
 

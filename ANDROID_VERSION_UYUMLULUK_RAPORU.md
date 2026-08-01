@@ -244,10 +244,10 @@ impl LabelStrategy {
 - [x] Parser birim testlerini genişlet (bozuk/eksik çıktıya dayanıklılık). *(malformed/eksik header, header öncesi alan atlama, kopya alanlarda son değer, boş versionCode, colon/equals karışımı.)*
 
 ### Faz 5 — Dosya yöneticisi
-- [ ] `roots`’u dinamik yap: `mount` / `getprop ro.vold.*` / `df` ile depolama kökleri tespit (adoptable/OTG dahil).
-- [ ] `adb push/pull` hatalarını root/izin bağlamında kişiselleştir (`/product`,`/data/app` kısıtı → açık mesaj).
-- [ ] `ls -laL` çıktı parse güvenliğini sürümler arasında doğrula.
-- [ ] `df -k /data` format alternatifi (eski/busybox `df`).
+- [x] `roots`’u dinamik yap: `mount` / `getprop ro.vold.*` / `df` ile depolama kökleri tespit (adoptable/OTG dahil). *(`DeviceCapabilities::detect_storage_roots` `mount` çıktısından `/storage/*` ve `/mnt/*` köklerini ekler; `file_manager_state` capability üzerinden geçer. `is_allowed` da dinamik mount köklerini kabul eder.)*
+- [x] `adb push/pull` hatalarını root/izin bağlamında kişiselleştir (`/product`,`/data/app` kısıtı → açık mesaj). *(`push_error_message`/`pull_error_message`: Permission denied → “system-protected partition, root gerekebilir”; read-only / no space ayrıştırılır.)*
+- [x] `ls -laL` çıktı parse güvenliğini sürümler arasında doğrula. *(`ls_sdcard.txt` fixture’ı: ISO + month-name tarih karışımı, symlink, boşluklu dosya adı.)*
+- [x] `df -k /data` format alternatifi (eski/busybox `df`). *(header’sız `df` çıktısı da parse edilir; dashboard + device info parser’ları `skip(1)` kaldırıldı.)*
 
 ### Faz 6 — Hata mesajları + UI capability entegrasyonu
 - [ ] Her komut hatasına capability/sürüm bağlamı ekle (“Bu işlem Android <X>’te desteklenmiyor”).

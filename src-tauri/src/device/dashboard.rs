@@ -290,7 +290,9 @@ fn parse_bootloader_status(props: &HashMap<String, String>) -> BootloaderStatus 
 }
 
 fn parse_storage_summary(output: &str) -> Option<StorageSummary> {
-    output.lines().skip(1).find_map(parse_df_line)
+    // No `skip(1)`: some busybox/old `df` variants omit the header line. The
+    // header (when present) fails the numeric parse and is skipped naturally.
+    output.lines().find_map(parse_df_line)
 }
 
 fn parse_df_line(line: &str) -> Option<StorageSummary> {
@@ -403,6 +405,16 @@ mod tests {
 
         assert_eq!(summary.total_bytes, 1_024_000);
         assert_eq!(summary.available_bytes, 768_000);
+    }
+
+    #[test]
+    fn parse_storage_summary_handles_headerless_busybox_df() {
+        // Old/busybox `df` may not print a header row (Faz 5).
+        let summary = parse_storage_summary("/dev/block/dm-8 4096 512 3584 12% /data\n")
+            .expect("storage should parse");
+
+        assert_eq!(summary.total_bytes, 4_194_304);
+        assert_eq!(summary.available_bytes, 3_670_016);
     }
 
     #[test]

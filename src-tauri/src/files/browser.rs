@@ -56,6 +56,11 @@ pub fn roots(root_available: bool) -> Vec<String> {
 }
 
 /// Whether a path may be browsed/mutated without root access.
+///
+/// Rootless access covers the primary shared storage (`/sdcard` and
+/// `/storage/emulated/0`) plus any `/storage/<id>` or `/mnt/<id>` mount point
+/// that `mount` reported (secondary users, adoptable SD, OTG). Mutating `/`
+/// and the system partitions always requires root.
 pub fn is_allowed(path: &str, root_available: bool) -> bool {
     if root_available {
         return true;
@@ -65,6 +70,17 @@ pub fn is_allowed(path: &str, root_available: bool) -> bool {
         || path == "/storage/emulated/0"
         || path.starts_with("/sdcard/")
         || path.starts_with("/storage/emulated/0/")
+        || is_user_mount(path)
+}
+
+/// `mount` reports removable/adoptable storage under `/storage/<id>` (e.g.
+/// `/storage/1234-5678` for an OTG drive) and `/mnt/<id>`. These mount points
+/// are user-accessible without root, so treat them and their descendants as
+/// allowed.
+fn is_user_mount(path: &str) -> bool {
+    let trimmed: &str = path.trim_matches('/');
+    (trimmed.starts_with("storage/") || trimmed.starts_with("mnt/"))
+        && trimmed.len() > "storage/".len().max("mnt/".len())
 }
 
 fn join_path(dir: &str, name: &str) -> String {
@@ -72,5 +88,43 @@ fn join_path(dir: &str, name: &str) -> String {
         format!("/{name}")
     } else {
         format!("{}/{}", dir.trim_end_matches('/'), name)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rootless_allows_primary_storage_only() {
+        assert!(is_allowed("/sdcard", false));
+        assert!(is_allowed("/sdcard/DCIM", false));
+        assert!(is_allowed("/storage/emulated/0", false));
+        assert!(is_allowed("/storage/emulated/0/Pictures", false));
+    }
+
+    #[test]
+    fn rootless_allows_dynamic_user_mounts() {
+        // OTG / adoptable SD mounts discovered via `mount` (Faz 5).
+        assert!(is_allowed("/storage/1234-5678", false));
+        assert!(is_allowed("/storage/1234-5678/DCIM", false));
+        assert!(is_allowed("/mnt/media_rw/1234-5678", false));
+    }
+
+    #[test]
+    fn rootless_denies_system_paths() {
+        assert!(!is_allowed("/", false));
+        assert!(!is_allowed("/system", false));
+        assert!(!is_allowed("/data", false));
+        assert!(!is_allowed("/product", false));
+        assert!(!is_allowed("/data/app", false));
+    }
+
+    #[test]
+    fn root_allows_everything() {
+        assert!(is_allowed("/", true));
+        assert!(is_allowed("/system", true));
+        assert!(is_allowed("/data/app", true));
+        assert!(is_allowed("/product", true));
     }
 }

@@ -24,6 +24,12 @@
   - API 29+ & root’lu: önce `su -c service call iphonesubinfo`, sonra mevcut fallback’ler.
   - OEM prop listesi genişletildi (`ro.vendor.ril.imei`).
 - **Faz 4 — `dumpsys package` parser sağlamlaştırma.** Çok-formatlı desenler (`applicationInfo:`/`versionName:`/`versionCode:`/`firstInstallTime:` colon formları; `versionCode=` içinde `minSdk/targetSdk` gürültüsü) + bozuk/eksik çıktıya dayanıklılık testleri; `dumpsys_package_api31_colon.txt` fixture’ı eklendi.
+- **Faz 5 — dosya yöneticisi sürüm dayanıklılığı.**
+  - `DeviceCapabilities::detect_storage_roots` — `mount` çıktısından `/storage/*` ve `/mnt/*` kökleri (adoptable SD/OTG dahil); statik `default_storage_roots` fallback. `file_manager_state` capability’yi kullanır, `roots()` listesi artık statik değil.
+  - `is_allowed` genişletildi — root’suz dinamik mount köklerine erişim (`is_storage_mount` → `is_user_mount`); browser.rs testleri.
+  - `push_error_message`/`pull_error_message` — push/pull hataları root/izin bağlamında kişiselleştirildi (Permission denied → “system-protected partition, root gerekebilir”; read-only / no-space ayrışımı). Upload artık `run_allow_failure` kullanıyor.
+  - `df -k /data` format alternatifi — başlıksız (busybox/eski) `df` çıktısı da parse edilir; dashboard + device info `skip(1)` kaldırıldı, headerless test eklendi.
+  - `ls_sdcard.txt` fixture’ı — ISO + month-name tarih karışımı, symlink, boşluklu dosya adı parse doğrulaması.
 - compat modülü için birim testler (API seviyesi eşlemesi, strateji sıralaması, getprop/storage parser'ları).
 
 ### Changed

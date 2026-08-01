@@ -41,12 +41,24 @@ impl<'a> FileTransfer<'a> {
             ])
             .collect();
 
-        self.runner.run(&executable.path, &pull_args).await.map_err(|error| {
-            AppError::Parse {
-                message: format!("Could not download {device_path}."),
-                command_output: error.to_string(),
+        let result = self.runner.run_allow_failure(&executable.path, &pull_args).await;
+        if let Err(error) = result {
+            return Err(error);
+        } else if let Ok(output) = &result {
+            if output.status_code != Some(0) {
+                let combined: String = format!("{}\n{}", output.stdout, output.stderr);
+                return Err(AppError::AdbCommandFailed {
+                    message: pull_error_message(device_path, &combined),
+                    context: crate::errors::CommandContext {
+                        program: executable.path.clone(),
+                        args: pull_args.clone(),
+                    },
+                    status_code: output.status_code,
+                    stdout: output.stdout.clone(),
+                    stderr: output.stderr.clone(),
+                });
             }
-        })?;
+        }
 
         let bytes: Vec<u8> = std::fs::read(&tmp_path).map_err(|error| AppError::Parse {
             message: format!("Could not read the downloaded file {}.", tmp_path.display()),
@@ -101,24 +113,70 @@ impl<'a> FileTransfer<'a> {
             .chain([
                 "push".to_string(),
                 tmp_path.to_string_lossy().to_string(),
-                destination,
+                destination.clone(),
             ])
             .collect();
 
-        let result = self.runner.run(&executable.path, &push_args).await;
+        let result = self.runner.run_allow_failure(&executable.path, &push_args).await;
         let _ = std::fs::remove_file(&tmp_path);
-        result?;
 
-        emit_progress(app, "Ready", 3, 3);
-        finish_progress(app);
-        notify(app, "success", &format!("Uploaded {filename}"));
-
-        Ok(())
+        match result {
+            Ok(output) if output.status_code == Some(0) => {
+                emit_progress(app, "Ready", 3, 3);
+                finish_progress(app);
+                notify(app, "success", &format!("Uploaded {filename}"));
+                Ok(())
+            }
+            Ok(output) => {
+                let combined: String = format!("{}\n{}", output.stdout, output.stderr);
+                Err(AppError::AdbCommandFailed {
+                    message: push_error_message(&destination, &combined),
+                    context: crate::errors::CommandContext {
+                        program: executable.path.clone(),
+                        args: push_args.clone(),
+                    },
+                    status_code: output.status_code,
+                    stdout: output.stdout,
+                    stderr: output.stderr,
+                })
+            }
+            Err(error) => Err(error),
+        }
     }
 }
 
 fn sanitize(name: &str) -> String {
     name.replace(['/', '\\', ':', ' '], "_")
+}
+
+/// Build a user-facing pull error message, hinting at permission-restricted
+/// partitions (API 31+ `/product`, system dirs) when the ADB output matches.
+fn pull_error_message(device_path: &str, combined: &str) -> String {
+    if combined.contains("Permission denied") || combined.contains("permission denied") {
+        format!(
+            "Could not download {device_path}: access is restricted on this Android version. Pulling from system-protected partitions may require root access."
+        )
+    } else if combined.contains("does not exist") || combined.contains("No such file") {
+        format!("Could not download {device_path}: the file does not exist on the device.")
+    } else {
+        format!("Could not download {device_path}.")
+    }
+}
+
+/// Build a user-facing push error message, hinting at read-only partitions
+/// (`/product`, `/system`) that block writes for the shell user.
+fn push_error_message(destination: &str, combined: &str) -> String {
+    if combined.contains("Permission denied") || combined.contains("permission denied") {
+        format!(
+            "Could not upload to {destination}: the destination is not writable on this Android version. Pushing to system-protected partitions may require root access."
+        )
+    } else if combined.contains("Read-only file system") || combined.contains("read-only file system") {
+        format!("Could not upload to {destination}: the destination is a read-only filesystem.")
+    } else if combined.contains("No space left") {
+        format!("Could not upload to {destination}: the device storage is full.")
+    } else {
+        format!("Could not upload to {destination}.")
+    }
 }
 
 fn guess_mime(name: &str) -> String {

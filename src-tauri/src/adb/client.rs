@@ -14,7 +14,7 @@ use crate::apps::types::{AppFilter, AppSort, InstalledApp};
 use crate::compat::capabilities::DeviceCapabilities;
 use crate::errors::AppError;
 use crate::files::actions::{detect_root, FileActionRunner};
-use crate::files::browser::{is_allowed, roots, FileBrowser};
+use crate::files::browser::{is_allowed, FileBrowser};
 use crate::files::transfer::FileTransfer;
 use crate::files::types::{FileContent, FileEntry, FileManagerState};
 use crate::utils::command_runner::{CommandOutput, CommandRunner};
@@ -244,12 +244,12 @@ impl AdbClient {
 
     pub async fn file_manager_state(&self, app: &AppHandle) -> Result<FileManagerState, AppError> {
         let (executable, device) = self.resolve_target(app).await?;
-        let root_available: bool =
-            detect_root(self.command_runner(), &executable, &device).await;
+        let capabilities: DeviceCapabilities =
+            DeviceCapabilities::detect(self.command_runner(), &executable, &device).await?;
 
         Ok(FileManagerState {
-            root_available,
-            roots: roots(root_available),
+            root_available: capabilities.root_available,
+            roots: capabilities.storage_roots,
         })
     }
 

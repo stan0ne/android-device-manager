@@ -498,7 +498,9 @@ fn parse_service_call_imei(output: &str) -> Option<String> {
 }
 
 fn parse_storage_info(output: &str) -> Option<StorageInfo> {
-    output.lines().skip(1).find_map(parse_df_line)
+    // No `skip(1)`: some busybox/old `df` variants omit the header line. The
+    // header (when present) fails the numeric parse and is skipped naturally.
+    output.lines().find_map(parse_df_line)
 }
 
 fn parse_df_line(line: &str) -> Option<StorageInfo> {

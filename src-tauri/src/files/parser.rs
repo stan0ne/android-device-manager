@@ -112,4 +112,34 @@ mod tests {
         assert_eq!(entries[1].size, 1234);
         assert_eq!(entries[1].name, "my notes.txt");
     }
+
+    #[test]
+    fn fixture_ls_sdcard_parses_mixed_iso_and_month_dates() {
+        // Mixed date styles (ISO + month-name) appear across Android versions;
+        // both must parse without dropping entries or mis-trimming names.
+        const FIXTURE: &str = include_str!("../../tests/fixtures/ls_sdcard.txt");
+        let entries: Vec<FileEntry> = parse_ls_output(FIXTURE);
+
+        assert_eq!(entries.len(), 6);
+
+        let android = entries.iter().find(|e| e.name == "Android").expect("Android dir");
+        assert!(android.is_dir);
+        assert_eq!(android.size, 3488);
+
+        let notes = entries.iter().find(|e| e.name == "my notes.txt").expect("notes file");
+        assert!(!notes.is_dir);
+        assert_eq!(notes.size, 1024);
+
+        let link = entries.iter().find(|e| e.name == "link").expect("symlink");
+        assert!(link.is_symlink);
+
+        let docs = entries.iter().find(|e| e.name == "Documents").expect("Docs dir");
+        assert!(docs.is_dir);
+
+        let archive = entries
+            .iter()
+            .find(|e| e.name == "archive.tar.gz")
+            .expect("archive file");
+        assert_eq!(archive.size, 2048);
+    }
 }

@@ -1,0 +1,7 @@
+total 48
+drwxrwx--x 4 root sdcard_rw 3488 2021-04-18 20:06 Android
+drwxrwx--x 3 root sdcard_rw 3488 2021-04-18 20:06 DCIM
+-rw-rw---- 1 media_rw media_rw 1024 2021-04-18 20:07 my notes.txt
+lrwxrwxrwx 1 root root     10 2021-04-18 20:08 link -> /sdcard/Android
+drwxrwx--x 2 root sdcard_rw 3488 Jan  1 00:00 Documents
+-rw-rw---- 1 media_rw media_rw 2048 Jan  2 12:34 archive.tar.gz

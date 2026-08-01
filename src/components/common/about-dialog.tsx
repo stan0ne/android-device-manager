@@ -18,6 +18,9 @@ const changelog = `## [1.1.0] — 2026-08-01
   root'lu cihazda su -c binder çağrısı, OEM prop listesi genişletildi
 - Faz 4 — dumpsys package parser çok-formatlı (colon formlar, versionCode gürültüsü)
   + bozuk/eksik çıktı dayanıklılık testleri
+- Faz 5 — dosya yöneticisi sürüm dayanıklılığı: mount'tan dinamik storage kökleri
+  (adoptable SD/OTG), push/pull hataları root/izin bağlamında kişiselleştirme,
+  başlıksız (busybox) df parse, ls_parse fixture + testler
 
 ### Changed
 - SPEC minimum Android 8 → Android 7
