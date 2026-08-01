@@ -213,24 +213,24 @@ impl LabelStrategy {
 ## 6. Sürüm Bazlı Uygulama Planı (Fazlar)
 
 ### Faz 0 — Altyapı: `compat` modülü (temel)
-- [ ] `compat/api_level.rs`: `AndroidApiLevel::detect` (getprop ro.build.version.sdk), oturum bazlı cache.
-- [ ] `compat/capabilities.rs`: `DeviceCapabilities` tespiti (api + root + runtime komut yoklamaları).
-- [ ] `compat/strategy.rs`: strateji seçim yardımcıları.
-- [ ] `AdbState`/`DeviceInfoState`/`DashboardState` içine `api_level` + `capabilities` ekle; frontend tiplerine yansıt.
-- [ ] Komut kayıt yığını (`commands/mod.rs`) capability’yi kullanır hale getir.
+- [x] `compat/api_level.rs`: `AndroidApiLevel::detect` (getprop ro.build.version.sdk), oturum bazlı cache.
+- [x] `compat/capabilities.rs`: `DeviceCapabilities` tespiti (api + root + runtime komut yoklamaları).
+- [x] `compat/strategy.rs`: strateji seçim yardımcıları.
+- [x] `AdbState`/`DeviceInfoState`/`DashboardState` içine `api_level` + `capabilities` ekle; frontend tiplerine yansıt.
+- [x] Komut kayıt yığını (`commands/mod.rs`) capability’yi kullanır hale getir.
 
 ### Faz 1 — Etiket çözümleme (en yüksek öncelik) 🔴
-- [ ] `LabelStrategy::choose` uygula.
-- [ ] **Strateji A — ShowLabel:** API 30+ ve çıktı dolu ise (mevcut `parse_show_label`).
-- [ ] **Strateji B — DumpsysApplicationInfo:** `dumpsys package packages` içinden `applicationInfo{...label=...}` çözümle (API 24+; F5 parser’ı sağlamlaştır). **Android 7–10’un birincil etiket kaynağı budur.**
-- [ ] **Strateji C — ApkPullWithRoot:** yalnızca root varsa ve izinli bölümlerden pull mümkünse; timeout/permission hatalarını tolere et.
-- [ ] **Strateji D — PrettyPackageName:** son çare (frontend’te zaten var).
-- [ ] Label çözümlemeyi async arka plan görevi olarak çalıştır (UI donmasın), artımlı emit et.
-- [ ] Fixture testleri (7/9/10/11/12 dumpsys çıktıları).
+- [x] `LabelStrategy::choose` uygula.
+- [x] **Strateji A — ShowLabel:** API 30+ ve çıktı dolu ise (mevcut `parse_show_label`).
+- [x] **Strateji B — DumpsysApplicationInfo:** `dumpsys package packages` içinden `applicationInfo{...label=...}` çözümle (API 24+; F5 parser’ı sağlamlaştır). **Android 7–10’un birincil etiket kaynağı budur.**
+- [x] **Strateji C — ApkPullWithRoot:** yalnızca root varsa ve izinli bölümlerden pull mümkünse; timeout/permission hatalarını tolere et.
+- [x] **Strateji D — PrettyPackageName:** son çare (frontend’te zaten var).
+- [x] Label çözümlemeyi async arka plan görevi olarak çalıştır (UI donmasın), artımlı emit et.
+- [x] Fixture testleri (7/9/10/11/12 dumpsys çıktıları).
 
 ### Faz 2 — `pm` komutları (uygulama aksiyonları)
 - [x] **F3 doğrulama:** her sürümde `pm clear --cache-only` destek kontrolü; `supports_cache_only_clear` capability’sini doldur. *(`detect_cache_only_support` artık `pm help` metin taraması yerine var olmayan paketle zararsız runtime probe kullanıyor: flag tanınıyorsa “not found”, tanınmıyorsa “Unknown option”. `pm help` fallback olarak duruyor. `pm help` bazı sürümlerde `--cache-only`’yu listelemediği için önceki metin taraması yanlış `false` veriyordu.)*
-- [x] Destek yoksa güvenli alternatif: root varsa `rm -rf /data/data/<pkg>/cache*`; yoksa özelliği capability ile gizle. *(Backend: `clear_cache` capability’ye göre `--cache-only` → root fallback → açık hata. Frontend: `supports_cache_only_clear=false` + root yoksa “Clear cache” butonu gizli.)*
+- [x] Destek yoksa güvenli alternatif: root varsa `rm -rf /data/data/<pkg>/cache*`; yoksa özelliği capability ile gizle. *(Backend: `clear_cache` capability’ye göre `--cache-only` → root fallback → açık hata. Frontend: buton her zaman aktif; capability yalnızca tooltip (Faz 6 fix, `0dbe440` davranışı).)*
 - [x] `pm enable/disable-user/uninstall --user 0` ve `am force-stop` — sürüm 7+ tutarlı; yalnızca hata çıktılarını capability bağlamında iyileştir. *(`--user 0` API 24+ destekli, kod değişikliği gerekmez; hata mesajı iyileştirmesi Faz 6’ya bırakıldı.)*
 
 ### Faz 3 — IMEI (sürüm + root stratejisi)
