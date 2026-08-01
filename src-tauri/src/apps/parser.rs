@@ -137,12 +137,22 @@ pub fn parse_dumpsys_packages(output: &str) -> HashMap<String, PackageMeta> {
 
         if let Some(value) = trimmed.strip_prefix("versionName=") {
             entry(&mut map, &package).version_name = value.trim().to_string();
+        } else if let Some(value) = trimmed.strip_prefix("versionName:") {
+            entry(&mut map, &package).version_name = value.trim().to_string();
         } else if let Some(value) = trimmed.strip_prefix("versionCode=") {
+            let digits: String = value.chars().take_while(|c| c.is_ascii_digit()).collect();
+            entry(&mut map, &package).version_code = digits;
+        } else if let Some(value) = trimmed.strip_prefix("versionCode:") {
             let digits: String = value.chars().take_while(|c| c.is_ascii_digit()).collect();
             entry(&mut map, &package).version_code = digits;
         } else if let Some(value) = trimmed.strip_prefix("firstInstallTime=") {
             entry(&mut map, &package).installed_at = parse_timestamp(value);
-        } else if trimmed.contains("applicationInfo=") {
+        } else if let Some(value) = trimmed.strip_prefix("firstInstallTime:") {
+            entry(&mut map, &package).installed_at = parse_timestamp(value.trim());
+        } else if trimmed.starts_with("applicationInfo") {
+            // `applicationInfo=ApplicationInfo{...}` on most versions; some OEMs
+            // use a colon form `applicationInfo: ApplicationInfo{...}`. Either
+            // way the label sits inside the braces on the same line.
             if let Some(label) = extract_label_from_line(trimmed) {
                 entry(&mut map, &package).label = label;
             }
@@ -454,5 +464,82 @@ mod tests {
             Some("com.example.unlabeled")
         );
         assert_eq!(map.get("com.example.numeric").map(|s| s.as_str()), Some("12345"));
+    }
+
+    const FIXTURE_DUMPSYS_API31_COLON: &str =
+        include_str!("../../tests/fixtures/dumpsys_package_api31_colon.txt");
+
+    #[test]
+    fn fixture_api31_colon_forms_are_parsed() {
+        // Some OEMs emit `applicationInfo:` / `firstInstallTime:` with a colon
+        // and `versionCode=` with trailing minSdk/targetSdk noise.
+        let map: HashMap<String, PackageMeta> = parse_dumpsys_packages(FIXTURE_DUMPSYS_API31_COLON);
+
+        let colon: &PackageMeta = map.get("com.example.colonform").unwrap();
+        assert_eq!(colon.label, "Colon Form");
+        assert_eq!(colon.version_name, "3.1.4");
+        assert_eq!(colon.version_code, "314");
+        assert!(colon.installed_at.is_some());
+
+        let extras: &PackageMeta = map.get("com.example.versionextras").unwrap();
+        assert_eq!(extras.label, "Version Extras");
+        assert_eq!(extras.version_name, "2.0 (release)");
+        assert_eq!(extras.version_code, "200");
+        assert!(extras.installed_at.is_some());
+    }
+
+    #[test]
+    fn parse_dumpsys_packages_resists_malformed_output() {
+        // Garbage, partial headers, and truncated dumps must not panic and must
+        // not bleed fields across unrelated lines.
+        let output: String = String::from("DUMP OF SERVICE package:\n")
+            + "  Package [com.first] (a):\n"
+            + "    versionName=1.0\n"
+            + "    some unrelated line without equals\n"
+            + "    versionCode=10 extra\n"
+            + "  Package [com.second] (b):\n"
+            + "    versionName=\n"
+            + "    versionCode=not-a-number\n"
+            + "  broken line without header\n"
+            + "  Package [] (c):\n"
+            + "  [weird] line\n";
+
+        let map: HashMap<String, PackageMeta> = parse_dumpsys_packages(&output);
+
+        let first: &PackageMeta = map.get("com.first").unwrap();
+        assert_eq!(first.version_name, "1.0");
+        assert_eq!(first.version_code, "10");
+        assert_eq!(first.label, "");
+
+        let second: &PackageMeta = map.get("com.second").unwrap();
+        assert_eq!(second.version_name, "");
+        assert_eq!(second.version_code, "");
+
+        assert!(!map.contains_key(""));
+        assert!(!map.contains_key("weird"));
+    }
+
+    #[test]
+    fn parse_dumpsys_packages_ignores_version_before_first_header() {
+        // versionName appearing before any `Package [` header must be dropped.
+        let output: String = String::from("versionName=1.0\n")
+            + "Package [com.real] (x):\n"
+            + "  versionName=2.0\n";
+        let map: HashMap<String, PackageMeta> = parse_dumpsys_packages(&output);
+        assert_eq!(map.get("com.real").unwrap().version_name, "2.0");
+    }
+
+    #[test]
+    fn parse_dumpsys_packages_keeps_last_version_fields() {
+        // Duplicated keys within one block resolve to the most recent value.
+        let output: String = String::from("Package [com.last] (z):\n")
+            + "  versionName=1.0\n"
+            + "  versionName=2.5\n"
+            + "  versionCode=10\n"
+            + "  versionCode=25\n";
+        let map: HashMap<String, PackageMeta> = parse_dumpsys_packages(&output);
+        let meta: &PackageMeta = map.get("com.last").unwrap();
+        assert_eq!(meta.version_name, "2.5");
+        assert_eq!(meta.version_code, "25");
     }
 }

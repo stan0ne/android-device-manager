@@ -239,9 +239,9 @@ impl LabelStrategy {
 - [x] OEM prop listesini genişlet (Samsung `ro.vendor.*`, vb. — opsiyonel). *(`ro.vendor.ril.imei` eklendi.)*
 
 ### Faz 4 — `dumpsys package` parser sağlamlaştırma
-- [ ] `parse_dumpsys_packages`’ı çok-formatlı yap (versiyon/etiket/installed_at için birden fazla desen).
-- [ ] Sürüm bazlı fixture kütüphanesi kur (Bkz. Bölüm 7).
-- [ ] Parser birim testlerini genişlet (bozuk/eksik çıktıya dayanıklılık).
+- [x] `parse_dumpsys_packages`’ı çok-formatlı yap (versiyon/etiket/installed_at için birden fazla desen). *(`applicationInfo:` colon formu, `versionName:`/`versionCode:`/`firstInstallTime:` colon formları, `versionCode=` içindeki `minSdk/targetSdk` gürültüsü.)*
+- [x] Sürüm bazlı fixture kütüphanesi kur (Bkz. Bölüm 7). *(Faz 1’de kuruldu; Faz 4’te `dumpsys_package_api31_colon.txt` eklendi.)*
+- [x] Parser birim testlerini genişlet (bozuk/eksik çıktıya dayanıklılık). *(malformed/eksik header, header öncesi alan atlama, kopya alanlarda son değer, boş versionCode, colon/equals karışımı.)*
 
 ### Faz 5 — Dosya yöneticisi
 - [ ] `roots`’u dinamik yap: `mount` / `getprop ro.vold.*` / `df` ile depolama kökleri tespit (adoptable/OTG dahil).

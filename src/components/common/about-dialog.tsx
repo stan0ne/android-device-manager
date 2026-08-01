@@ -16,6 +16,8 @@ const changelog = `## [1.1.0] — 2026-08-01
   (destek yok + root var → su -c rm -rf cache; destek yok + root yok → buton gizli)
 - Faz 3 — IMEI sürüm+root stratejisi: API 29+ root'suzda okunmaz (UI bilgisi),
   root'lu cihazda su -c binder çağrısı, OEM prop listesi genişletildi
+- Faz 4 — dumpsys package parser çok-formatlı (colon formlar, versionCode gürültüsü)
+  + bozuk/eksik çıktı dayanıklılık testleri
 
 ### Changed
 - SPEC minimum Android 8 → Android 7

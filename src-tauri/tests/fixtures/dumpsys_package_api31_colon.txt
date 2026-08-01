@@ -1,0 +1,14 @@
+DUMP OF SERVICE package:
+Packages:
+  Package [com.example.colonform] (aa44):
+    userId=10021
+    versionName=3.1.4
+    versionCode=314 minSdk=24 targetSdk=31
+    firstInstallTime: 2022-04-01 11:11:00
+    applicationInfo: ApplicationInfo{aa44 com.example.colonform, label=Colon Form, flags=0x0}
+  Package [com.example.versionextras] (bb55):
+    userId=10022
+    versionName=2.0 (release)
+    versionCode=200 minSdk=24 targetSdk=30
+    firstInstallTime=2022-04-02 12:12:00
+    applicationInfo=ApplicationInfo{bb55 com.example.versionextras, label=Version Extras, flags=0x0}

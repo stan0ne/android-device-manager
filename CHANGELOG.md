@@ -23,6 +23,7 @@
   - API 29+ & root’suz: IMEI okuma komutları hiç çalıştırılmaz (hız + log gürültüsü); UI “Not readable on this Android version” gösterir.
   - API 29+ & root’lu: önce `su -c service call iphonesubinfo`, sonra mevcut fallback’ler.
   - OEM prop listesi genişletildi (`ro.vendor.ril.imei`).
+- **Faz 4 — `dumpsys package` parser sağlamlaştırma.** Çok-formatlı desenler (`applicationInfo:`/`versionName:`/`versionCode:`/`firstInstallTime:` colon formları; `versionCode=` içinde `minSdk/targetSdk` gürültüsü) + bozuk/eksik çıktıya dayanıklılık testleri; `dumpsys_package_api31_colon.txt` fixture’ı eklendi.
 - compat modülü için birim testler (API seviyesi eşlemesi, strateji sıralaması, getprop/storage parser'ları).
 
 ### Changed
