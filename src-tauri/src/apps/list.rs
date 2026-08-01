@@ -3,13 +3,16 @@ use std::time::Duration;
 
 use tauri::Emitter;
 
-use crate::adb::shell::shell_command;
+use crate::adb::shell::{device_prefix, shell_command};
 use crate::adb::types::{AdbDevice, AdbExecutable};
+use crate::apps::label::extract_label;
 use crate::apps::parser::{
     parse_dumpsys_packages, parse_package_entries, parse_package_names, parse_pm_path,
-    PackageMeta,
+    parse_show_label, PackageMeta,
 };
 use crate::apps::types::{AppFilter, AppLabelUpdate, AppProgress, AppSort, AppType, InstalledApp};
+use crate::compat::capabilities::DeviceCapabilities;
+use crate::compat::strategy::LabelStrategy;
 use crate::errors::AppError;
 use crate::utils::command_runner::{CommandOutput, CommandRunner};
 
@@ -279,69 +282,249 @@ async fn label_resolution_task(
     let runner: CommandRunner = CommandRunner::new(Duration::from_secs(30));
     let exec_path: String = executable.path.clone();
 
-    // Step 1: --show-label (API 30+, fails silently on older devices)
-    let show_label_output: String = {
-        let args: Vec<String> = shell_command(&device.serial_number, "pm list packages --show-label");
-        match runner.run_allow_failure(&exec_path, &args).await {
-            Ok(o) if o.status_code == Some(0) => o.stdout,
-            Ok(o) => {
-                eprintln!("[label-resolver] --show-label command failed (exit={:?}): stderr={}", o.status_code, o.stderr.trim());
-                String::new()
-            }
+    // Detect device capabilities once so we can walk version-appropriate
+    // label strategies instead of always trying --show-label first.
+    let capabilities: DeviceCapabilities =
+        match DeviceCapabilities::detect(&runner, executable, device).await {
+            Ok(cap) => cap,
             Err(e) => {
-                eprintln!("[label-resolver] --show-label command error: {e:?}");
-                String::new()
+                eprintln!("[label-resolver] capability detect failed: {e:?}");
+                return Ok(()); // best-effort names are already present from read()
             }
+        };
+
+    let strategies: Vec<LabelStrategy> = LabelStrategy::ordered_for(&capabilities);
+    let mut resolved: std::collections::HashSet<String> = std::collections::HashSet::new();
+
+    // Launcher packages (the visible homescreen apps) are the subset we pull
+    // APKs for when no cheaper label source works. Discovered once.
+    let launcher_packages: std::collections::HashSet<String> =
+        discover_launcher_packages(&runner, &exec_path, device).await;
+
+    for strategy in strategies {
+        match strategy {
+            LabelStrategy::ShowLabel => {
+                resolve_from_show_label(
+                    app,
+                    &runner,
+                    &exec_path,
+                    device,
+                    apps,
+                    &mut resolved,
+                )
+                .await;
+            }
+            LabelStrategy::DumpsysApplicationInfo => {
+                // dumpsys labels were already resolved into `app_name` by
+                // `read()`. A real label, when present, is already displayed,
+                // so there is nothing extra to emit here.
+                eprintln!("[label-resolver] dumpsys labels already applied in read()");
+            }
+            LabelStrategy::ApkPull => {
+                resolve_from_apk(
+                    app,
+                    &runner,
+                    &exec_path,
+                    device,
+                    apps,
+                    &launcher_packages,
+                    &mut resolved,
+                )
+                .await;
+            }
+            LabelStrategy::PrettyPackageName => {
+                // Handled client-side in the table (formatting::prettyPackageName).
+                eprintln!("[label-resolver] remaining apps fall back to prettyPackageName");
+            }
+        }
+
+        if resolved.len() == apps.len() {
+            break; // everything resolved; no need for further strategies
+        }
+    }
+
+    if resolved.is_empty() {
+        eprintln!("[label-resolver] no real labels resolved; UI uses prettyPackageName fallback");
+    }
+
+    Ok(())
+}
+
+/// Try `pm list packages --show-label` and emit real labels.
+///
+/// This strategy is skipped cleanly (with a single log line) when the device
+/// does not actually support the flag despite a high API level — e.g. the
+/// `Unknown option: --show-label` seen on this Redmi/GApps treble device.
+async fn resolve_from_show_label(
+    app: &tauri::AppHandle,
+    runner: &CommandRunner,
+    exec_path: &str,
+    device: &AdbDevice,
+    apps: &[InstalledApp],
+    resolved: &mut std::collections::HashSet<String>,
+) {
+    let args: Vec<String> = shell_command(&device.serial_number, "pm list packages --show-label");
+    let output: CommandOutput = match runner.run_allow_failure(exec_path, &args).await {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!("[label-resolver] --show-label command error: {e:?}");
+            return;
         }
     };
 
-    if show_label_output.is_empty() {
-        eprintln!("[label-resolver] --show-label returned EMPTY or failed — the device may not support it (expected on API <30, unusual on API 30+)");
-    } else {
-        let preview: String = show_label_output.chars().take(300).collect();
-        eprintln!("[label-resolver] --show-label raw output (first 300 chars): {preview:?}");
+    if output.status_code != Some(0) || output.stdout.trim().is_empty() {
+        // e.g. "Unknown option: --show-label" on some devices/OEMs despite API >= 30.
+        eprintln!(
+            "[label-resolver] --show-label unavailable (exit={:?}, stderr={})",
+            output.status_code,
+            output.stderr.trim()
+        );
+        return;
     }
 
-    let show_label_results: std::collections::HashMap<String, String> =
-        crate::apps::parser::parse_show_label(&show_label_output);
-
-    let mut resolved: std::collections::HashSet<String> = std::collections::HashSet::new();
-
-    let mut show_label_matched: usize = 0;
-    let mut show_label_placeholder: usize = 0;
+    let results: std::collections::HashMap<String, String> = parse_show_label(&output.stdout);
+    let mut matched: usize = 0;
+    let mut placeholders: usize = 0;
 
     for app_info in apps {
-        if let Some(label) = show_label_results.get(&app_info.package_name) {
+        if let Some(label) = results.get(&app_info.package_name) {
             if !is_placeholder_label(label, &app_info.package_name) {
                 resolved.insert(app_info.package_name.clone());
-                show_label_matched += 1;
-                let _ = app.emit("apps-labels", AppLabelUpdate {
-                    package_name: app_info.package_name.clone(),
-                    label: label.clone(),
-                });
+                matched += 1;
+                let _ = app.emit(
+                    "apps-labels",
+                    AppLabelUpdate {
+                        package_name: app_info.package_name.clone(),
+                        label: label.clone(),
+                    },
+                );
             } else {
-                show_label_placeholder += 1;
+                placeholders += 1;
             }
         }
     }
 
     eprintln!(
-        "[label-resolver] --show-label: {show_label_matched} matched, {show_label_placeholder} placeholder, {} total entries in output",
-        show_label_results.len(),
+        "[label-resolver] --show-label: {matched} matched, {placeholders} placeholder, {} entries",
+        results.len()
     );
+}
 
-    // Step 2: apps with no dumpsys label fall back to prettyPackageName on the
-    // frontend. APK pull + extract_label is unreliable on this device class, so
-    // we skip it entirely to avoid log noise and device freezes.
-    let resolved_count: usize = resolved.len();
-    if resolved_count == apps.len() {
-        eprintln!("[label-resolver] all {} apps have real labels from dumpsys", apps.len());
-    } else {
-        eprintln!(
-            "[label-resolver] {resolved_count}/{} have dumpsys labels — remaining fall back to prettyPackageName",
-            apps.len(),
-        );
+/// Discover the set of user-visible (launcher) package names.
+///
+/// Uses `cmd package query-activities --brief` for MAIN/LAUNCHER intents and
+/// extracts unique package names from the `pkg/.Component` lines. Returns an
+/// empty set when the command is unsupported or fails (caller skips APK pull).
+async fn discover_launcher_packages(
+    runner: &CommandRunner,
+    exec_path: &str,
+    device: &AdbDevice,
+) -> std::collections::HashSet<String> {
+    let args: Vec<String> = shell_command(
+        &device.serial_number,
+        "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER",
+    );
+    let output = match runner.run_allow_failure(exec_path, &args).await {
+        Ok(o) => o,
+        Err(_) => return std::collections::HashSet::new(),
+    };
+
+    let mut packages: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for line in output.stdout.lines() {
+        let trimmed: &str = line.trim();
+        // component lines look like "com.example.app/.MainActivity"
+        if !trimmed.contains('/') {
+            continue;
+        }
+        if let Some(package) = trimmed.split('/').next() {
+            let package: &str = package.trim();
+            if !package.is_empty() {
+                packages.insert(package.to_string());
+            }
+        }
+    }
+    packages
+}
+
+/// Resolve real application labels for launcher packages by pulling each APK
+/// to a temp file and reading its label via `apps::label::extract_label`.
+///
+/// Only launcher packages are processed (a cheap subset). Failures — pull
+/// denied, malformed APK, `extract_label` returning `None` — are tolerated and
+/// logged once; the frontend falls back to `prettyPackageName` for those.
+async fn resolve_from_apk(
+    app: &tauri::AppHandle,
+    runner: &CommandRunner,
+    exec_path: &str,
+    device: &AdbDevice,
+    apps: &[InstalledApp],
+    launcher_packages: &std::collections::HashSet<String>,
+    resolved: &mut std::collections::HashSet<String>,
+) {
+    if launcher_packages.is_empty() {
+        eprintln!("[label-resolver] no launcher packages discovered; skipping APK pull");
+        return;
     }
 
-    Ok(())
+    let mut pulled: usize = 0;
+    let mut labelled: usize = 0;
+
+    for app_info in apps {
+        if resolved.contains(&app_info.package_name) {
+            continue;
+        }
+        if !launcher_packages.contains(&app_info.package_name) {
+            continue;
+        }
+        if app_info.apk_path.is_empty() {
+            continue; // no resolvable APK path
+        }
+
+        let tmp: std::path::PathBuf = std::env::temp_dir()
+            .join(format!("aal_{}.apk", sanitize(&app_info.package_name)));
+        let pull_args: Vec<String> = device_prefix(&device.serial_number)
+            .into_iter()
+            .chain([
+                "pull".to_string(),
+                app_info.apk_path.clone(),
+                tmp.to_string_lossy().to_string(),
+            ])
+            .collect();
+
+        let label: Option<String> = match runner.run_allow_failure(exec_path, &pull_args).await {
+            Ok(o) if o.status_code == Some(0) => {
+                pulled += 1;
+                let found: Option<String> = extract_label(&tmp);
+                let _ = std::fs::remove_file(&tmp);
+                found
+            }
+            Ok(_) | Err(_) => {
+                let _ = std::fs::remove_file(&tmp);
+                None
+            }
+        };
+
+        if let Some(label) = label {
+            if !is_placeholder_label(&label, &app_info.package_name) {
+                resolved.insert(app_info.package_name.clone());
+                labelled += 1;
+                let _ = app.emit(
+                    "apps-labels",
+                    AppLabelUpdate {
+                        package_name: app_info.package_name.clone(),
+                        label,
+                    },
+                );
+            }
+        }
+    }
+
+    eprintln!(
+        "[label-resolver] APK pull: {pulled} pulled, {labelled} real labels (launcher subset)"
+    );
+}
+
+/// Sanitize a package name into a filesystem-safe segment.
+fn sanitize(name: &str) -> String {
+    name.replace(['/', '\\', ':', ' '], "_")
 }

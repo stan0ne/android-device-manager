@@ -7,8 +7,14 @@
 - **`compat` uyumluluk katmanı** — merkezi Android sürüm algılama ve yetenek tespiti. Mevcut dağınık ad-hoc fallback'lerin yerine tek karar noktası:
   - `AndroidApiLevel` (`ro.build.version.sdk` tespiti + sürüm kapıları: `supports_show_label` API 30+, `imei_shell_blocked` API 29+).
   - `DeviceCapabilities` (api level, android release, root, `supports_show_label`, `supports_cache_only_clear` [runtime `pm help` yoklaması], `imei_readable`, `storage_roots`).
-  - `LabelStrategy` iskeleti (Faz 1 etiket çözümleme için sıralı strateji listesi: ShowLabel / DumpsysApplicationInfo / ApkPullWithRoot / PrettyPackageName).
+  - `LabelStrategy` iskeleti (Faz 1 etiket çözümleme için sıralı strateji listesi: ShowLabel / DumpsysApplicationInfo / ApkPull / PrettyPackageName).
 - **`get_device_capabilities` komutu** — frontend bağlantı kurunca bir kez çağırır; `adb-store` capabilities'ı önbelleğe alır. Connected değilse atlanır, hata durumunda null'a düşer (UI grasiyel degrades).
+- **Faz 1 — sürüm bazlı etiket çözümleme stratejisi.** `label_resolution_task` artık capability'ye göre sıralı stratejileri deniyor (önceden her zaman `--show-label` ile başlıyordu):
+  - `ShowLabel` — API 30+; çıktı boşsa veya `Unknown option` dönerse sessizce atlanır (Redmi/GApps treble cihazında gözlemlendi).
+  - `DumpsysApplicationInfo` — `dumpsys package` içinden `applicationInfo{...label=...}` çözümlemesi `read()`'de zaten uygulanıyor (Android 7–10'un birincil kaynağı).
+  - `ApkPull` — launcher paketlerinin APK'sını pull edip `extract_label` ile etiket çıkarır; root gerektirmez, launcher alt kümesiyle sınırlıdır (ucuz alt küme). `cmd package query-activities` ile keşfedilir.
+  - `PrettyPackageName` — son çare, frontend'te.
+- **Parser fixture kütüphanesi** (`src-tauri/tests/fixtures/`) — her Android sürümü için örnek ADB çıktıları: `dumpsys_package_api24/26/28/30/31.txt`, `pm_list_show_label_api31.txt`. Parser bu fixture'larla test edilir (ayrı satır label, applicationInfo inline label, quoted label, `0x`-resource label atlama, show-label boş/nümerik).
 - compat modülü için birim testler (API seviyesi eşlemesi, strateji sıralaması, getprop/storage parser'ları).
 
 ### Changed

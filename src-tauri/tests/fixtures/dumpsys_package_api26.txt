@@ -1,0 +1,36 @@
+DUMP OF SERVICE package:
+Activity Resolver Table:
+  ...
+Packages:
+  Package [com.android.systemui] (abc):
+    userId=10006
+    versionName=1.0
+    versionCode=10499
+    firstInstallTime=2021-01-01 00:00:00
+    applicationInfo=ApplicationInfo{abc com.android.systemui, label=System UI, flags=0x0}
+    flags=[ SYSTEM ]
+  Package [com.android.settings] (def):
+    userId=10007
+    versionName=1.0
+    versionCode=100
+    firstInstallTime=2021-01-01 00:00:01
+    applicationInfo=ApplicationInfo{def com.android.settings, label=Settings, flags=0x0}
+    flags=[ SYSTEM ]
+  Package [com.example.messenger] (ghi):
+    userId=10008
+    versionName=2.5.0
+    versionCode=250
+    firstInstallTime=2021-06-15 10:30:00
+    applicationInfo=ApplicationInfo{ghi com.example.messenger, label=Example Messenger, flags=0x0}
+  Package [org.mozilla.firefox] (jkl):
+    userId=10009
+    versionName=110.1
+    versionCode=2015075012
+    firstInstallTime=2022-03-02 08:00:00
+    applicationInfo=ApplicationInfo{jkl org.mozilla.firefox, label=Firefox Browser, flags=0x0}
+  Package [com.example.unlabeled] (mno):
+    userId=10010
+    versionName=1.0
+    versionCode=1
+    firstInstallTime=2022-05-20 14:00:00
+    applicationInfo=ApplicationInfo{mno com.example.unlabeled, flags=0x0}

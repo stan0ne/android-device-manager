@@ -5,11 +5,13 @@ import { useUiStore } from "@/stores/ui-store";
 const changelog = `## [1.1.0] — 2026-08-01
 
 ### Added
-- Android 7 (API 24) desteği — minimum sürüm Android 8'den 7'ye indirildi
+- Android 7 (API 24) ve üzeri tüm Android sürümleri desteği — minimum sürüm Android 8'den 7'ye indirildi
 - compat uyumluluk katmanı: merkezi Android sürüm algılama + DeviceCapabilities
   (api level, root, supports_show_label, supports_cache_only_clear, imei_readable, storage_roots)
 - get_device_capabilities komutu + frontend adb-store entegrasyonu
-- LabelStrategy iskeleti (Faz 1 etiket çözümleme için)
+- Faz 1 — sürüm bazlı etiket çözümleme stratejisi:
+  ShowLabel (API 30+) → DumpsysApplicationInfo → ApkPull (launcher alt kümesi, root'suz) → PrettyPackageName
+- Parser fixture kütüphanesi (tests/fixtures) + sürüm bazlı parser testleri
 
 ### Changed
 - SPEC minimum Android 8 → Android 7

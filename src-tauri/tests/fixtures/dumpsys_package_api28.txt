@@ -1,0 +1,20 @@
+DUMP OF SERVICE package:
+Packages:
+  Package [com.spotify.music] (p1q2):
+    userId=10015
+    versionName=8.8.28.619
+    versionCode=82019003
+    firstInstallTime=2020-02-14 12:00:00
+    applicationInfo=ApplicationInfo{p1q2 com.spotify.music, label=Spotify, flags=0x0}
+  Package [com.trello] (r3s4):
+    userId=10016
+    versionName=2.20.0
+    versionCode=120
+    firstInstallTime=2020-02-14 12:05:00
+    applicationInfo=ApplicationInfo{r3s4 com.trello, label=Trello, flags=0x0}
+  Package [com.example.quoted] (t5u6):
+    userId=10017
+    versionName=1.1
+    versionCode=11
+    firstInstallTime=2020-02-14 12:10:00
+    applicationInfo=ApplicationInfo{t5u6 com.example.quoted, label="Quoted Label", flags=0x0}

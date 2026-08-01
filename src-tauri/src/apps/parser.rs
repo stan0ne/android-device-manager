@@ -374,4 +374,85 @@ mod tests {
         let map = parse_show_label(output);
         assert_eq!(map.get("com.some.label:weird").map(|s| s.as_str()), Some("Real Label"));
     }
+
+    const FIXTURE_DUMPSYS_API24: &str =
+        include_str!("../../tests/fixtures/dumpsys_package_api24.txt");
+    const FIXTURE_DUMPSYS_API26: &str =
+        include_str!("../../tests/fixtures/dumpsys_package_api26.txt");
+    const FIXTURE_DUMPSYS_API28: &str =
+        include_str!("../../tests/fixtures/dumpsys_package_api28.txt");
+    const FIXTURE_DUMPSYS_API30: &str =
+        include_str!("../../tests/fixtures/dumpsys_package_api30.txt");
+    const FIXTURE_DUMPSYS_API31: &str =
+        include_str!("../../tests/fixtures/dumpsys_package_api31.txt");
+    const FIXTURE_SHOW_LABEL_API31: &str =
+        include_str!("../../tests/fixtures/pm_list_show_label_api31.txt");
+
+    #[test]
+    fn fixture_api24_parses_labels_from_separate_lines() {
+        // Android 7 (API 24): label on its own line, date-formatted timestamps.
+        let map: HashMap<String, PackageMeta> = parse_dumpsys_packages(FIXTURE_DUMPSYS_API24);
+
+        assert_eq!(map.get("com.android.dialer").unwrap().label, "Phone");
+        assert_eq!(map.get("com.android.mms").unwrap().label, "Messages");
+        assert_eq!(map.get("com.android.calculator2").unwrap().label, "Calculator");
+        assert_eq!(map.get("com.example.terminal").unwrap().label, "");
+    }
+
+    #[test]
+    fn fixture_api26_parses_labels_from_application_info() {
+        // Android 8 (API 26): label inline in applicationInfo= line, epoch timestamps.
+        let map: HashMap<String, PackageMeta> = parse_dumpsys_packages(FIXTURE_DUMPSYS_API26);
+
+        assert_eq!(map.get("com.android.systemui").unwrap().label, "System UI");
+        assert_eq!(map.get("com.android.settings").unwrap().label, "Settings");
+        assert_eq!(map.get("com.example.messenger").unwrap().label, "Example Messenger");
+        assert_eq!(map.get("org.mozilla.firefox").unwrap().label, "Firefox Browser");
+        assert_eq!(map.get("com.example.unlabeled").unwrap().label, "");
+    }
+
+    #[test]
+    fn fixture_api28_handles_quoted_labels() {
+        let map: HashMap<String, PackageMeta> = parse_dumpsys_packages(FIXTURE_DUMPSYS_API28);
+
+        assert_eq!(map.get("com.spotify.music").unwrap().label, "Spotify");
+        assert_eq!(map.get("com.trello").unwrap().label, "Trello");
+        assert_eq!(map.get("com.example.quoted").unwrap().label, "Quoted Label");
+    }
+
+    #[test]
+    fn fixture_api30_skips_hex_label_resources() {
+        // Android 11 (API 30): 0x-prefixed values are resource ids, not labels.
+        let map: HashMap<String, PackageMeta> = parse_dumpsys_packages(FIXTURE_DUMPSYS_API30);
+
+        assert_eq!(map.get("com.android.chrome").unwrap().label, "Chrome");
+        assert_eq!(map.get("com.google.android.apps.docs").unwrap().label, "Docs");
+        assert_eq!(map.get("com.example.hexlabel").unwrap().label, "");
+    }
+
+    #[test]
+    fn fixture_api31_parses_labels_from_application_info() {
+        let map: HashMap<String, PackageMeta> = parse_dumpsys_packages(FIXTURE_DUMPSYS_API31);
+
+        assert_eq!(map.get("com.google.android.youtube").unwrap().label, "YouTube");
+        assert_eq!(map.get("com.whatsapp").unwrap().label, "WhatsApp");
+        assert_eq!(map.get("com.facebook.katana").unwrap().label, "Facebook");
+    }
+
+    #[test]
+    fn fixture_show_label_api31_maps_package_to_label() {
+        let map: HashMap<String, String> = parse_show_label(FIXTURE_SHOW_LABEL_API31);
+
+        assert_eq!(map.get("com.google.android.youtube").map(|s| s.as_str()), Some("YouTube"));
+        assert_eq!(map.get("com.whatsapp").map(|s| s.as_str()), Some("WhatsApp"));
+        assert_eq!(map.get("com.instagram.android").map(|s| s.as_str()), Some("Instagram"));
+        assert_eq!(map.get("com.google.android.apps.maps").map(|s| s.as_str()), Some("Maps"));
+        // Placeholder labels (package == label, or numeric) are still parsed;
+        // filtering happens later in the label resolver.
+        assert_eq!(
+            map.get("com.example.unlabeled").map(|s| s.as_str()),
+            Some("com.example.unlabeled")
+        );
+        assert_eq!(map.get("com.example.numeric").map(|s| s.as_str()), Some("12345"));
+    }
 }

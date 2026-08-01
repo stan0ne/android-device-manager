@@ -1,0 +1,20 @@
+DUMP OF SERVICE package:
+Packages:
+  Package [com.google.android.youtube] (abcd):
+    userId=10012
+    versionName=19.09.37
+    versionCode=1525484370
+    firstInstallTime=1705318200000
+    applicationInfo=ApplicationInfo{abcd com.google.android.youtube, label=YouTube, icon=0x7f0e0091, flags=0x0}
+  Package [com.whatsapp] (efgh):
+    userId=10013
+    versionName=2.24.6.77
+    versionCode=240677
+    firstInstallTime=1705404600000
+    applicationInfo=ApplicationInfo{efgh com.whatsapp, label=WhatsApp, icon=0x7f0e0092, flags=0x0}
+  Package [com.facebook.katana] (ijkl):
+    userId=10014
+    versionName=434.0.0.0.95
+    versionCode=473142612
+    firstInstallTime=1705491000000
+    applicationInfo=ApplicationInfo{ijkl com.facebook.katana, label=Facebook, icon=0x7f0e0093, flags=0x0}

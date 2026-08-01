@@ -21,8 +21,11 @@ pub enum LabelStrategy {
     /// (works on API 24+; primary source for Android 7-10).
     DumpsysApplicationInfo,
     /// Pull the APK with root access and read the label from
-    /// `AndroidManifest.xml` + `resources.arsc` (only when root is available).
-    ApkPullWithRoot,
+    /// `AndroidManifest.xml` + `resources.arsc`. Works without root on many
+    /// devices (the shell user can `adb pull` from `/data/app`), though some
+    /// OEMs/sections may deny access — the caller must tolerate pull failures.
+    /// Applied to launcher apps first (a cheap subset).
+    ApkPull,
     /// Last resort: derive a readable name from the package name client-side.
     PrettyPackageName,
 }
@@ -42,9 +45,9 @@ impl LabelStrategy {
         // dumpsys package is available on all supported versions (API 24+).
         strategies.push(LabelStrategy::DumpsysApplicationInfo);
 
-        if cap.root_available {
-            strategies.push(LabelStrategy::ApkPullWithRoot);
-        }
+        // APK pull works without root on many devices; applied to launcher apps
+        // (a cheap subset) rather than every installed package.
+        strategies.push(LabelStrategy::ApkPull);
 
         strategies.push(LabelStrategy::PrettyPackageName);
         strategies
@@ -73,8 +76,8 @@ mod tests {
 
         assert_eq!(strategies.first(), Some(&LabelStrategy::ShowLabel));
         assert!(strategies.contains(&LabelStrategy::DumpsysApplicationInfo));
+        assert!(strategies.contains(&LabelStrategy::ApkPull));
         assert_eq!(strategies.last(), Some(&LabelStrategy::PrettyPackageName));
-        assert!(!strategies.contains(&LabelStrategy::ApkPullWithRoot));
     }
 
     #[test]
@@ -84,15 +87,21 @@ mod tests {
 
         assert!(!strategies.contains(&LabelStrategy::ShowLabel));
         assert_eq!(strategies.first(), Some(&LabelStrategy::DumpsysApplicationInfo));
+        assert!(strategies.contains(&LabelStrategy::ApkPull));
         assert_eq!(strategies.last(), Some(&LabelStrategy::PrettyPackageName));
     }
 
     #[test]
-    fn ordered_for_rooted_legacy_adds_apk_pull() {
-        let strategies: Vec<LabelStrategy> = LabelStrategy::ordered_for(&cap(27, true));
+    fn apk_pull_included_regardless_of_root() {
+        // APK pull works without root on many devices, so it is always offered
+        // (applied to launcher apps); root is not a gate.
+        let rooted: Vec<LabelStrategy> = LabelStrategy::ordered_for(&cap(27, true));
+        let unrooted: Vec<LabelStrategy> = LabelStrategy::ordered_for(&cap(27, false));
 
-        assert!(strategies.contains(&LabelStrategy::ApkPullWithRoot));
-        assert!(!strategies.contains(&LabelStrategy::ShowLabel));
+        assert!(rooted.contains(&LabelStrategy::ApkPull));
+        assert!(unrooted.contains(&LabelStrategy::ApkPull));
+        assert!(!rooted.contains(&LabelStrategy::ShowLabel));
+        assert!(!unrooted.contains(&LabelStrategy::ShowLabel));
     }
 
     #[test]

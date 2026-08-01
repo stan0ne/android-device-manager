@@ -1,0 +1,7 @@
+package:com.google.android.youtube label:YouTube
+package:com.whatsapp label:WhatsApp
+package:com.facebook.katana label:Facebook
+package:com.instagram.android label:Instagram
+package:com.google.android.apps.maps label:Maps
+package:com.example.unlabeled label:com.example.unlabeled
+package:com.example.numeric label:12345

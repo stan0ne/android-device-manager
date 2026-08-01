@@ -1,0 +1,25 @@
+DUMP OF SERVICE package:
+Packages:
+  Package [com.android.dialer] (a1b2):
+    userId=10011
+    versionName=3.20.0
+    versionCode=320
+    firstInstallTime=2019-08-01 09:15:00
+    label=Phone
+  Package [com.android.mms] (c3d4):
+    userId=10012
+    versionName=4.0
+    versionCode=400
+    firstInstallTime=2019-08-01 09:16:00
+    label=Messages
+  Package [com.android.calculator2] (e5f6):
+    userId=10013
+    versionName=2.0
+    versionCode=200
+    firstInstallTime=2019-08-01 09:17:00
+    label=Calculator
+  Package [com.example.terminal] (g7h8):
+    userId=10014
+    versionName=1.0
+    versionCode=1
+    firstInstallTime=2019-08-01 09:18:00

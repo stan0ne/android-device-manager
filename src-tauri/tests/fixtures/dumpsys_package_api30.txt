@@ -1,0 +1,20 @@
+DUMP OF SERVICE package:
+Packages:
+  Package [com.android.chrome] (aa11):
+    userId=10018
+    versionName=114.0.5735.60
+    versionCode=5735054
+    firstInstallTime=2021-11-30 18:00:00
+    applicationInfo=ApplicationInfo{aa11 com.android.chrome, label=Chrome, flags=0x0}
+  Package [com.google.android.apps.docs] (bb22):
+    userId=10019
+    versionName=1.16.0
+    versionCode=160
+    firstInstallTime=2021-12-01 09:00:00
+    applicationInfo=ApplicationInfo{bb22 com.google.android.apps.docs, label=Docs, flags=0x0}
+  Package [com.example.hexlabel] (cc33):
+    userId=10020
+    versionName=1.0
+    versionCode=1
+    firstInstallTime=2021-12-01 09:05:00
+    applicationInfo=ApplicationInfo{cc33 com.example.hexlabel, label=0x7f0e00ab, flags=0x0}
