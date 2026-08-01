@@ -268,8 +268,27 @@ Gerçek cihazda her sürümü test etmek zor olduğundan, **üç katmanlı** yak
 - `cargo test` ile otomatik; CI’ye eklenebilir.
 
 ### 7.2 Emülatör matrisi (el ile/yarı otomatik)
-- Android Studio AVD: API 24, 26, 29, 30, 31, 33, 34, 35.
-- Her emülatörde: bağlantı, dashboard, device info, app manager (listele + bir aksiyon), file manager (listele + push/pull) duman testi.
+- AVD'ler: API 24, 26, 29, 30, 31, 33, 34, 35 (`pixel_5`, arm64-v8a google_apis, headless `-no-window -gpu swiftshader_indirect`).
+- Her emülatörde duman testi scripti (`smoke_matrix.sh`): bağlantı, getprop/api-level, root yokluğu, mount, `pm help`, dumpsys-battery, df, meminfo, uname, getenforce, IMEI kaynakları, `pm list` (f/s/d), dumpsys-packages, label, `pm path`, tek paket dumpsys, force-stop, enable/disable/restore + file manager (boşluklu push/pull/rm).
+
+| API | Android | Dashboard | Device Info | App Mgr | File Mgr (boşluklu) | `pm clear --cache-only` |
+|-----|---------|-----------|-------------|---------|----------------------|--------------------------|
+| 24 | 7.0 | ✅ | ✅ | ✅ | ✅ | ✅ (probe: `Failed`) |
+| 26 | 8.0 | ✅ | ✅ | ✅ | ✅ | ✅ (probe: `Failed`) |
+| 29 | 10 | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 30 | 11 | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 31 | 12 | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 33 | 13 | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 34 | 14 | ✅ | ✅ | ✅ | ✅ | 🔴 **hang** (INTERNAL_DELETE_CACHE_FILES) |
+| 35 | 15 | ✅ | ✅ | ✅ | ✅ | 🔴 **hang** (INTERNAL_DELETE_CACHE_FILES) |
+
+- **Bulgular:**
+  - API 24/26 (Android 7/8): `pm clear --cache-only <yok paket>` → sadece `Failed` döner; flag destekleniyor (gerçek pakette `Success`). Probe'a `Failed` → `Some(true)` sınıflandırması eklendi.
+  - API 34/35 (Android 14+): komut **asılı kalıyor** (logcat: *"Calling uid 2000 does not have android.permission.INTERNAL_DELETE_CACHE_FILES, silently ignoring"*). `pm clear` (flag'siz) ve `--user 0` çalışıyor. Capability detection API 34+'ta probe'u atlıyor → uygulama takılmıyor; root varsa fallback.
+  - Root: tüm emülatörlerde `su` yok → root fallback'leri SKIP (gerçek cihazda kullanıcı MIUI root'suz olarak doğruladı).
+  - IMEI: emülatörde dumpsys + MIUI prop'ları boş → SKIP; gerçek cihazda getprop fallback fix'i kullanıcı onayıyla çalışıyor.
+  - File manager boşluklu path'ler: tüm API'lerde push/pull/mkdir/rm çalışıyor (`shell_quote` fix'i).
+- Sonuç: 8/8 API'de core işlevler çalışıyor; tek fark API 34+ clear-cache davranışı (yazılımda ele alındı).
 
 ### 7.3 Gerçek cihaz matrisi (mümkün olduğunca)
 - Kullanıcının elindeki cihazlar (loglardan bir Android 12 OnePlus cihaz mevcut).
@@ -284,7 +303,7 @@ Gerçek cihazda her sürümü test etmek zor olduğundan, **üç katmanlı** yak
 ## 8. Riskler ve Varsayımlar
 
 - **R1 — Android’in kendi kısıtları (çözülemez):** IMEI (API 29+ root’suz), bazı bölümlere shell erişimi (API 31+ `/product`). Bunlar “çözüm” değil **grasiyel ele alınma** gerektirir; UI bilgilendirmesi yeterli.
-- **R2 — `pm clear --cache-only` belirsizliği:** Uygulamadan önce **mutlaka** sürüm bazlı doğrulanmalı (F3). Yanlış silme riski yüksek.
+- **R2 — `pm clear --cache-only` belirsizliği:** Emülatör matrisinde doğrulandı (7.2): API ≤33'te çalışıyor, API 34+'ta asılıyor. Uygulama API 34+'ta probe'u atlayıp capability'yi `false` yapıyor; root varsa güvenli alternatif (`rm -rf /data/data/<pkg>/cache`) kullanılıyor.
 - **R3 — OEM fragmanları:** MIUI/OneUI/EMUI `pm`/`dumpsys` çıktılarını bozabilir; fixture’lar çeşitli OEM’lerden toplanmalı.
 - **R4 — ADB host sürümü:** Eski `adb` + yeni cihaz uyumsuzluğu olabilir; mevcut `adb version` okuması zaten var, uyarı eklenebilir.
 - **R5 — “Her sürüm için ayrı fonksiyon” maliyeti:** Capability + strateji yaklaşımı, gereksiz kod tekrarını önler; yalnızca gerçekten ayrışan komutlar için sürüme özel fonksiyon yazılır.

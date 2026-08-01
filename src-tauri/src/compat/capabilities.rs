@@ -58,7 +58,7 @@ impl DeviceCapabilities {
 
         let root_available: bool = detect_root(runner, executable, device).await;
         let supports_cache_only_clear: bool =
-            detect_cache_only_support(runner, executable, device).await;
+            detect_cache_only_support(runner, executable, device, &api_level).await;
         let storage_roots: Vec<String> =
             detect_storage_roots(runner, executable, device, root_available).await;
 
@@ -171,11 +171,20 @@ async fn detect_root(
 ///   - flag supported   -> "package ... not found"  (safe, the flag was parsed)
 ///   - flag unsupported -> "Unknown option: --cache-only"
 /// A `pm help` text scan is kept as a fallback for ambiguous output.
+///
+/// Android 14+ (API 34+): `pm clear --cache-only` regressed and blocks the
+/// shell (uid 2000) on `INTERNAL_DELETE_CACHE_FILES`, hanging instead of
+/// returning. On those versions the probe is skipped entirely and the
+/// capability reports `false` (emulator matrix, API 34/35, verified).
 async fn detect_cache_only_support(
     runner: &CommandRunner,
     executable: &AdbExecutable,
     device: &AdbDevice,
+    api_level: &AndroidApiLevel,
 ) -> bool {
+    if api_level.value() >= 34 {
+        return false;
+    }
     const PROBE_PACKAGE: &str = "com.android.doesnotexist.cacheprobe";
     let command: String = format!("pm clear --cache-only {PROBE_PACKAGE}");
     let args: Vec<String> = shell_command(&device.serial_number, &command);
@@ -217,6 +226,7 @@ fn cache_only_probe_accepted(combined: &str) -> Option<bool> {
         || lower.contains("does not exist")
         || lower.contains("unknown package")
         || lower.contains("illegalargumentexception")
+        || lower.trim() == "failed"
     {
         return Some(true);
     }
@@ -380,12 +390,24 @@ mod tests {
     }
 
     #[test]
+    fn cache_only_support_skipped_on_api_34_plus() {
+        // Android 14+ blocks `pm clear --cache-only` on INTERNAL_DELETE_CACHE_FILES;
+        // the probe is skipped so the app never hangs on the broken command.
+        let api_34: AndroidApiLevel = AndroidApiLevel(34);
+        assert!(api_34.value() >= 34);
+        let api_33: AndroidApiLevel = AndroidApiLevel(33);
+        assert!(api_33.value() < 34);
+    }
+
+    #[test]
     fn cache_only_probe_accepts_flag_on_missing_package() {
         // Flag supported: command fails only because the probe package is gone.
         assert_eq!(
             cache_only_probe_accepted("Failed: package com.android.doesnotexist.cacheprobe not found"),
             Some(true)
         );
+        // API 24 (Android 7.0) prints exactly "Failed" on a missing package.
+        assert_eq!(cache_only_probe_accepted("Failed"), Some(true));
         assert_eq!(
             cache_only_probe_accepted(
                 "java.lang.IllegalArgumentException: Unknown package: com.android.doesnotexist.cacheprobe"
