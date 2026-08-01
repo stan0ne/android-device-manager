@@ -297,12 +297,21 @@ Gerçek cihazda her sürümü test etmek zor olduğundan, **üç katmanlı** yak
   - **`pm clear --cache-only`:** MIUI `CLEAR_APP_USER_DATA` iznini engelliyor → **SecurityException** (probe dahil). `cache_only_probe_accepted` bunu `Some(false)` yapar → capability `false`, root yoksa açık hata; root varsa `rm -rf cache` fallback'i. (UI: buton aktif, tıklanınca gerçek hata — `1c960d7` kararı.)
   - **File manager:** boşluklu path'lerde mkdir/push/pull/rm tam çalışıyor (`shell_quote` fix'i doğrulandı).
   - **Capability tespiti:** API 31 + root yok + IMEI prop var → `imei_readable = true`, `supports_show_label = true`, `supports_cache_only_clear = false`.
-- Henüz test edilmedi: OneUI (Samsung), stock Pixel, root'lu cihaz, API 24–26 gerçek cihaz (emülatörde doğrulandı).
+- **Test cihazı 2:** `R52M70M6X6A` — Phh-Treble with GApps (GSI), **Android 12L (API 32), root'lu tablet**.
+  - Duman testi (`scripts/smoke_matrix.sh`): **29 PASS / 0 FAIL / 3 SKIP** (root **çalışıyor** — `su -c id -u` → 0; `pm help`'te flag listelenmiyor → SKIP; IMEI prop yok → SKIP).
+  - **Root kod yolları doğrulandı:** `su -c rm -rf /data/data/<pkg>/cache` → RC=0 (root cache fallback'i); root file manager `/data` erişimi → RC=0, `/system` listeleniyor (root'suz cihazda engelliydi).
+  - **`pm clear --cache-only` probe:** varolmayan pakette `Failed` → `cache_only_probe_accepted` `Some(true)` → capability `true` (API 24/26 emülatör davranışıyla aynı; flag destekleniyor).
+  - **IMEI:** tablet olduğundan tüm kaynaklar boş (dumpsys Parcel hatası + getprop prop'ları yok) → `imei_readable = false` (doğru — cihazda IMEI yok).
+  - **Storage kökleri:** mount'tan `/mnt/phh`, `/mnt/androidwritable`, `/mnt/installer` vb. tespit ediliyor (Faz 5 dinamik kökler root'ta çalışıyor).
+  - **Capability tespiti:** API 32 + root var + IMEI prop yok → `root_available=true`, `imei_readable=false`, `supports_cache_only_clear=true`, `supports_show_label=true`.
+- Henüz test edilmedi: OneUI (Samsung), stock Pixel, API 24–26 gerçek cihaz (emülatörde doğrulandı).
 
 ### 7.4 Uyumluluk doğrulama matrisi (Faz 0 çıktısı)
 - `compat::capabilities` her test cihazında doldurulup kaydedilir; beklenen vs. gerçek yetenek tablosu oluşturulur.
-- **Kısmi tamamlandı:** Emülatör matrisi (7.2) + gerçek cihaz `be6e3071` (7.3). Beklenen vs. gerçek:
-  - API 31 MIUI root'suz: `imei_readable=true` (getprop), `supports_cache_only_clear=false` (SecurityException), `root_available=false`, storage root'ları mount'tan bulunuyor — hepsi kod yolundan doğrulanan gerçek sonuçlarla eşleşiyor.
+- **Kısmi tamamlandı:** Emülatör matrisi (7.2) + 2 gerçek cihaz (7.3). Beklenen vs. gerçek:
+  - API 31 MIUI root'suz: `imei_readable=true` (getprop), `supports_cache_only_clear=false` (SecurityException), `root_available=false`, storage root'ları mount'tan bulunuyor.
+  - API 32 GSI root'lu: `root_available=true` (root fallback'leri çalışıyor), `imei_readable=false` (tablet, IMEI yok), `supports_cache_only_clear=true` (probe `Failed` → flag destekli), storage kökleri mount'tan bulunuyor.
+  - İkisi de kod yollarından doğrulanan gerçek sonuçlarla eşleşiyor.
 
 ---
 
