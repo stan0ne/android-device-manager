@@ -539,6 +539,7 @@ Kaynak: `.claude/CLAUDE.md`
 - **Yeni bulgu — File manager boşluklu path'ler ✅:** shell'e gömülen path'ler (`ls -laL`, `rm -rf`, `mkdir -p`) `shell_quote` ile tırnaklanıyor; boşluklu dosya adları artık silinebiliyor (API 24–35 doğrulandı).
 - **Yeni bulgu — GSI/Samsung IMEI `service call` imzası ✅:** root'lu cihazlarda imzasız `service call iphonesubinfo 1` → `fffffffc` (hata); doğru imza `s16 <callingPackage> i32 <subId>` (ör. `s16 com.android.phone i32 0`). Phh-Treble GSI'lı Samsung tablette (SM-T517, API 32) IMEI yalnızca bu imzayla okunuyor — getprop/dumpsys boş. `parse_service_call_imei` parcel başlık word'lerini (`00000000`/`0000000f`) atlayacak şekilde güncellendi.
 - **Yeni özellik — Device Info canlı CPU/RAM kullanımı ✅:** `get_device_usage` komutu `/proc/stat` delta'sından CPU yüzdesi (0.2s arayla iki örnek, per-core satırları yok sayılır) + `/proc/meminfo`'dan RAM döndürür; Device Info sayfası 5 sn'de bir yeniler. Statik bilgi sayfayı yeniden yüklemeye gerek kalmadan güncellenir.
+- **Yeni bulgu — API 29+ root'suz IMEI OEM bağımlı (regression fix) ✅:** AOSP, `service call iphonesubinfo`'yu API 29+ shell kullanıcısına bloklar ama OnePlus/OxygenOS (API 31, root'suz) IMEI'yi döndürüyor. `read_imeis` tüm kaynakları her cihazda dener (`run_allow_failure` kısıtlı cihazlarda sessizce başarısız olur); `imei_readable` capability sabit `true`. Sorunsuz sürüm `0dbe440` davranışı geri getirildi.
 
 ### İnce tutarsızlıklar
 - `FileNotify` frontend tipinde `id` alanı var, Rust’ta yok (store kendi id üretiyor — çalışıyor).

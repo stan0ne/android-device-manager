@@ -68,9 +68,7 @@ impl DeviceCapabilities {
             root_available,
             supports_show_label: api_level.supports_show_label(),
             supports_cache_only_clear,
-            imei_readable: !api_level.imei_shell_blocked()
-                || root_available
-                || has_getprop_imei_source(&props),
+            imei_readable: true,
             storage_roots,
         })
     }
@@ -78,9 +76,13 @@ impl DeviceCapabilities {
 
 /// Whether any getprop key that commonly carries an IMEI is populated.
 ///
-/// On API 29+ without root the privileged IMEI services are blocked, but
-/// OEM props (`ro.ril.miui.imei*`, `persist.radio.imei*`, `ro.vendor.ril.imei`)
-/// are plain `getprop` reads and stay readable (Faz 3 follow-up).
+/// AOSP blocks the privileged IMEI services on API 29+ without root, but not
+/// every OEM honours that (e.g. OnePlus/OxygenOS returns the IMEI to the shell
+/// user), and OEM props (`ro.ril.miui.imei*`, `persist.radio.imei*`,
+/// `ro.vendor.ril.imei`) are plain `getprop` reads that stay readable. The
+/// reader therefore attempts every source on every device, so the capability
+/// is always reported as readable.
+#[cfg(test)]
 fn has_getprop_imei_source(props: &HashMap<String, String>) -> bool {
     const KEYS: &[&str] = &[
         "ro.ril.miui.imei0",

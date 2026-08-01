@@ -4,7 +4,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::adb::client::AdbClient;
 use crate::adb::types::{AdbConnectionStatus, AdbDevice, AdbExecutable, AdbState};
-use crate::compat::api_level::AndroidApiLevel;
 use crate::device::dashboard::{BootloaderStatus, RootStatus};
 use crate::errors::AppError;
 use crate::utils::command_runner::{CommandOutput, CommandRunner};
@@ -142,14 +141,8 @@ impl<'a> DeviceInfoReader<'a> {
             .unwrap_or_else(|_| "Unknown".to_string());
         let root_status: RootStatus = self.detect_root(executable, &device.serial_number).await?;
         let root_available: bool = matches!(root_status, RootStatus::Available);
-        let api_level: AndroidApiLevel = AndroidApiLevel::from_props(&props);
         let imeis: Vec<String> = self
-            .read_imeis(
-                executable,
-                &device.serial_number,
-                api_level,
-                root_available,
-            )
+            .read_imeis(executable, &device.serial_number, root_available)
             .await;
 
         Ok(DeviceInfo {
@@ -287,16 +280,14 @@ impl<'a> DeviceInfoReader<'a> {
         &self,
         executable: &AdbExecutable,
         serial_number: &str,
-        api_level: AndroidApiLevel,
         root_available: bool,
     ) -> Vec<String> {
-        // API 29+ (Android 10+) blocks `dumpsys iphonesubinfo` / `service call
-        // iphonesubinfo` for the shell user unless root is available (Faz 3).
-        // Skip those noisy, doomed commands — BUT the getprop-based fallbacks
-        // below (MIUI ro.ril.miui.imei*, persist.radio.*) need no root and are
-        // unaffected, so keep running them on every version.
-        let shell_imei_blocked: bool = api_level.imei_shell_blocked() && !root_available;
-
+        // AOSP blocks `service call iphonesubinfo` / `dumpsys iphonesubinfo` for
+        // the shell user on API 29+ UNLESS root is available — but not every
+        // OEM honours that (e.g. OnePlus/OxygenOS API 31 returns the IMEI to the
+        // shell user without root). `run_allow_failure` already swallows the
+        // "Permission denied"/`fffffffc` result, so we try the commands on every
+        // device instead of pre-skipping by API level (regression vs 0dbe440).
         let mut imeis: Vec<String> = Vec::new();
 
         if root_available {
@@ -326,28 +317,23 @@ impl<'a> DeviceInfoReader<'a> {
             }
         }
 
-        if !shell_imei_blocked {
-            if let Some(output) = self
-                .shell_allow_failure(executable, serial_number, "dumpsys iphonesubinfo")
-                .await
-            {
-                let parsed = parse_dumpsys_imeis(&output);
-                if !parsed.is_empty() {
-                    imeis = parsed;
-                }
+        if let Some(output) = self
+            .shell_allow_failure(executable, serial_number, "dumpsys iphonesubinfo")
+            .await
+        {
+            let parsed = parse_dumpsys_imeis(&output);
+            if !parsed.is_empty() {
+                imeis = parsed;
             }
+        }
 
-            if imeis.is_empty() && !root_available {
+        if imeis.is_empty() {
+            for service in [
+                "service call iphonesubinfo 1",
+                "service call iphonesubinfo 2",
+            ] {
                 if let Some(output) = self
-                    .shell_allow_failure(executable, serial_number, "service call iphonesubinfo 1")
-                    .await
-                {
-                    if let Some(imei) = parse_service_call_imei(&output) {
-                        imeis.push(imei);
-                    }
-                }
-                if let Some(output) = self
-                    .shell_allow_failure(executable, serial_number, "service call iphonesubinfo 2")
+                    .shell_allow_failure(executable, serial_number, service)
                     .await
                 {
                     if let Some(imei) = parse_service_call_imei(&output) {
@@ -773,6 +759,16 @@ mod tests {
         assert_eq!(
             parse_service_call_imei(output).as_deref(),
             Some("356252100114948")
+        );
+    }
+
+    #[test]
+    fn parse_service_call_imei_reads_rootless_oxygenos_output() {
+        let output = "Result: Parcel(\n  0x00000000: 00000000 0000000f 00360038 00370035 '........8.6.5.7.'\n  0x00000010: 00300037 00320030 00320037 00340033 '7.0.0.2.7.2.3.4.'\n  0x00000020: 00330031 00000039                   '1.3.9...        ')\n";
+
+        assert_eq!(
+            parse_service_call_imei(output).as_deref(),
+            Some("865770027234139")
         );
     }
 
