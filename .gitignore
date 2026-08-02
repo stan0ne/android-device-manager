@@ -10,3 +10,10 @@
 
 # Local test logs (optional — keep tracked if you want them as reference)
 # andro12-tauri-log*.txt
+
+# Internal development notes (Turkish) — kept local, not published
+/internal-docs/
+PLAN.md
+PROJE_BAGLAM.md
+SPEC.md
+ANDROID_VERSION_UYUMLULUK_RAPORU.md
