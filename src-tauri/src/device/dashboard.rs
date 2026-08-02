@@ -294,10 +294,40 @@ fn parse_bootloader_status(props: &HashMap<String, String>) -> BootloaderStatus 
     }
 
     match props.get("ro.boot.vbmeta.device_state").map(String::as_str) {
-        Some("locked") => BootloaderStatus::Locked,
-        Some("unlocked") => BootloaderStatus::Unlocked,
-        _ => BootloaderStatus::Unknown,
+        Some("locked") => return BootloaderStatus::Locked,
+        Some("unlocked") => return BootloaderStatus::Unlocked,
+        _ => {}
     }
+
+    // GSI ROMs (e.g. Phh-Treble on Samsung) don't set the AOSP props above;
+    // they keep the vendor's own bootloader signals instead:
+    //   - `ro.boot.verifiedbootstate` = green (locked) / orange (unlocked)
+    //   - `ro.boot.warranty_bit`      = 0 (locked) / 1 (unlocked, warranty void)
+    //   - `ro.boot.realme.lockstate`  = 1 (locked) / 0 (unlocked)
+    if matches!(
+        props.get("ro.boot.verifiedbootstate").map(String::as_str),
+        Some("orange")
+    ) || matches!(
+        props.get("ro.boot.warranty_bit").map(String::as_str),
+        Some("1")
+    ) || matches!(
+        props.get("ro.boot.realme.lockstate").map(String::as_str),
+        Some("0")
+    ) {
+        return BootloaderStatus::Unlocked;
+    }
+
+    if matches!(
+        props.get("ro.boot.verifiedbootstate").map(String::as_str),
+        Some("green")
+    ) || matches!(
+        props.get("ro.boot.warranty_bit").map(String::as_str),
+        Some("0")
+    ) {
+        return BootloaderStatus::Locked;
+    }
+
+    BootloaderStatus::Unknown
 }
 
 fn parse_storage_summary(output: &str) -> Option<StorageSummary> {
@@ -456,6 +486,32 @@ mod tests {
         assert!(matches!(
             parse_bootloader_status(&props),
             BootloaderStatus::Unlocked
+        ));
+    }
+
+    #[test]
+    fn parse_bootloader_status_reads_samsung_gsi_verifiedbootstate() {
+        let props: HashMap<String, String> = HashMap::from([
+            ("ro.boot.verifiedbootstate".to_string(), "orange".to_string()),
+            ("ro.boot.warranty_bit".to_string(), "1".to_string()),
+        ]);
+
+        assert!(matches!(
+            parse_bootloader_status(&props),
+            BootloaderStatus::Unlocked
+        ));
+    }
+
+    #[test]
+    fn parse_bootloader_status_reads_samsung_gsi_locked() {
+        let props: HashMap<String, String> = HashMap::from([
+            ("ro.boot.verifiedbootstate".to_string(), "green".to_string()),
+            ("ro.boot.warranty_bit".to_string(), "0".to_string()),
+        ]);
+
+        assert!(matches!(
+            parse_bootloader_status(&props),
+            BootloaderStatus::Locked
         ));
     }
 }

@@ -300,15 +300,19 @@ impl<'a> DeviceInfoReader<'a> {
             for service in [
                 "service call iphonesubinfo 1 s16 com.android.phone i32 0",
                 "service call iphonesubinfo 1 s16 com.android.shell i32 0",
+                "service call iphonesubinfo 1 s16 com.android.phone i32 1",
+                "service call iphonesubinfo 1 s16 com.android.shell i32 1",
                 "service call iphonesubinfo 1",
+                "service call iphonesubinfo 2",
             ] {
                 if let Some(output) = self
                     .shell_allow_failure(executable, serial_number, &format!("su -c {service}"))
                     .await
                 {
                     if let Some(imei) = parse_service_call_imei(&output) {
-                        imeis.push(imei);
-                        break;
+                        if !imeis.contains(&imei) {
+                            imeis.push(imei);
+                        }
                     }
                 }
             }
@@ -330,6 +334,7 @@ impl<'a> DeviceInfoReader<'a> {
         if imeis.is_empty() {
             for service in [
                 "service call iphonesubinfo 1",
+                "service call iphonesubinfo 1 s16 com.android.phone i32 1",
                 "service call iphonesubinfo 2",
             ] {
                 if let Some(output) = self
@@ -337,7 +342,9 @@ impl<'a> DeviceInfoReader<'a> {
                     .await
                 {
                     if let Some(imei) = parse_service_call_imei(&output) {
-                        imeis.push(imei);
+                        if !imeis.contains(&imei) {
+                            imeis.push(imei);
+                        }
                     }
                 }
             }
@@ -358,7 +365,9 @@ impl<'a> DeviceInfoReader<'a> {
                     let value = output.trim().to_string();
                     if value.len() >= 14 && value.chars().all(|c| c.is_ascii_digit()) && value != "0"
                     {
-                        imeis.push(value);
+                        if !imeis.contains(&value) {
+                            imeis.push(value);
+                        }
                     }
                 }
             }
@@ -520,10 +529,40 @@ fn parse_bootloader_status(props: &HashMap<String, String>) -> BootloaderStatus 
     }
 
     match props.get("ro.boot.vbmeta.device_state").map(String::as_str) {
-        Some("locked") => BootloaderStatus::Locked,
-        Some("unlocked") => BootloaderStatus::Unlocked,
-        _ => BootloaderStatus::Unknown,
+        Some("locked") => return BootloaderStatus::Locked,
+        Some("unlocked") => return BootloaderStatus::Unlocked,
+        _ => {}
     }
+
+    // GSI ROMs (e.g. Phh-Treble on Samsung) don't set the AOSP props above;
+    // they keep the vendor's own bootloader signals instead:
+    //   - `ro.boot.verifiedbootstate` = green (locked) / orange (unlocked)
+    //   - `ro.boot.warranty_bit`      = 0 (locked) / 1 (unlocked, warranty void)
+    //   - `ro.boot.realme.lockstate`  = 1 (locked) / 0 (unlocked)
+    if matches!(
+        props.get("ro.boot.verifiedbootstate").map(String::as_str),
+        Some("orange")
+    ) || matches!(
+        props.get("ro.boot.warranty_bit").map(String::as_str),
+        Some("1")
+    ) || matches!(
+        props.get("ro.boot.realme.lockstate").map(String::as_str),
+        Some("0")
+    ) {
+        return BootloaderStatus::Unlocked;
+    }
+
+    if matches!(
+        props.get("ro.boot.verifiedbootstate").map(String::as_str),
+        Some("green")
+    ) || matches!(
+        props.get("ro.boot.warranty_bit").map(String::as_str),
+        Some("0")
+    ) {
+        return BootloaderStatus::Locked;
+    }
+
+    BootloaderStatus::Unknown
 }
 
 fn parse_dumpsys_imeis(output: &str) -> Vec<String> {
