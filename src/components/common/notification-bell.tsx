@@ -1,5 +1,6 @@
 import { useState, type ReactElement } from "react";
 import { Bell, CheckCircle2, Info, X, XCircle } from "lucide-react";
+import { Tooltip } from "@/components/ui/tooltip";
 import { useNotificationStore } from "@/stores/notification-store";
 import { cn } from "@/utils/cn";
 import type { NotificationItem } from "@/types/apps";
@@ -13,25 +14,28 @@ export function NotificationBell(): ReactElement {
 
   return (
     <div className="relative">
-      <button
-        aria-label={`${unreadCount} unread notifications`}
-        className={cn(
-          "relative flex h-7 w-7 items-center justify-center rounded-lg transition-colors",
-          open ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
-        )}
-        onClick={() => {
-          setOpen(!open);
-          if (!open) markAllRead();
-        }}
-        type="button"
-      >
-        <Bell className="h-4 w-4" aria-hidden="true" />
-        {unreadCount > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">
-            {unreadCount > 9 ? "9+" : unreadCount}
-          </span>
-        )}
-      </button>
+      <Tooltip content="Notifications">
+        <button
+          aria-label={`${unreadCount} unread notifications`}
+          aria-expanded={open}
+          className={cn(
+            "relative flex h-9 w-9 items-center justify-center rounded-lg transition-colors",
+            open ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
+          onClick={() => {
+            setOpen(!open);
+            if (!open) markAllRead();
+          }}
+          type="button"
+        >
+          <Bell className="h-5 w-5" aria-hidden="true" />
+          {unreadCount > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          )}
+        </button>
+      </Tooltip>
 
       {open && (
         <>

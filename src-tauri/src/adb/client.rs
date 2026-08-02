@@ -35,7 +35,70 @@ impl AdbClient {
 
     pub async fn state(&self, app: &AppHandle) -> Result<AdbState, AppError> {
         let executable: AdbExecutable = AdbDiscovery::resolve(app)?;
-        self.state_for_executable(executable).await
+        self.state_for_executable(app, executable).await
+    }
+
+    /// Connect to a wireless device by `host:port` (e.g. `192.168.1.10:5555`).
+    ///
+    /// `adb connect` exits non-zero on failure (unreachable host, already
+    /// connected, auth rejected) with a human-readable message on stdout, so
+    /// we surface that message directly instead of a generic error.
+    pub async fn connect(&self, app: &AppHandle, host_port: &str) -> Result<AdbState, AppError> {
+        let executable: AdbExecutable = AdbDiscovery::resolve(app)?;
+        let connect_args: Vec<String> = vec!["connect".to_string(), host_port.to_string()];
+
+        let output: CommandOutput = self.runner.run_allow_failure(&executable.path, &connect_args).await?;
+
+        if output.status_code != Some(0) {
+            let detail: String = out_text(&output);
+            return Err(AppError::AdbCommandFailed {
+                message: format!("Could not connect to {host_port}. {detail}"),
+                context: crate::errors::CommandContext {
+                    program: executable.path.clone(),
+                    args: connect_args.clone(),
+                },
+                status_code: output.status_code,
+                stdout: output.stdout.clone(),
+                stderr: output.stderr.clone(),
+            });
+        }
+
+        // `adb connect` may print "connected to …" but the device still needs
+        // a moment to become visible; re-read the device list afterwards.
+        self.state_for_executable(app, executable).await
+    }
+
+    /// Pair with a wireless device using its 6-digit pairing code.
+    pub async fn pair(
+        &self,
+        app: &AppHandle,
+        host_port: &str,
+        pairing_code: &str,
+    ) -> Result<AdbState, AppError> {
+        let executable: AdbExecutable = AdbDiscovery::resolve(app)?;
+        let pair_args: Vec<String> = vec![
+            "pair".to_string(),
+            host_port.to_string(),
+            pairing_code.to_string(),
+        ];
+
+        let output: CommandOutput = self.runner.run_allow_failure(&executable.path, &pair_args).await?;
+
+        if output.status_code != Some(0) {
+            let detail = out_text(&output);
+            return Err(AppError::AdbCommandFailed {
+                message: format!("Pairing with {host_port} failed. {detail}"),
+                context: crate::errors::CommandContext {
+                    program: executable.path.clone(),
+                    args: pair_args.clone(),
+                },
+                status_code: output.status_code,
+                stdout: output.stdout.clone(),
+                stderr: output.stderr.clone(),
+            });
+        }
+
+        self.state_for_executable(app, executable).await
     }
 
     pub async fn reconnect(&self, app: &AppHandle) -> Result<AdbState, AppError> {
@@ -46,7 +109,7 @@ impl AdbClient {
             .run(|| self.runner.run(&executable.path, &reconnect_args))
             .await?;
 
-        self.state_for_executable(executable).await
+        self.state_for_executable(app, executable).await
     }
 
     pub fn settings(&self, app: &AppHandle) -> Result<AdbSettings, AppError> {
@@ -55,6 +118,24 @@ impl AdbClient {
 
     pub fn command_runner(&self) -> &CommandRunner {
         &self.runner
+    }
+
+    pub async fn set_active_device(&self, app: &AppHandle, serial: &str) -> Result<AdbState, AppError> {
+        let executable: AdbExecutable = AdbDiscovery::resolve(app)?;
+        let devices: Vec<AdbDevice> = self.devices(&executable).await?;
+
+        if !devices.iter().any(|device| device.serial_number == serial) {
+            return Err(AppError::Parse {
+                message: format!("The device '{serial}' was not found among connected USB and wireless devices."),
+                command_output: String::new(),
+            });
+        }
+
+        let mut settings: AdbSettings = AdbDiscovery::load_settings(app)?;
+        settings.selected_device_serial = Some(serial.to_string());
+        AdbDiscovery::save_settings(app, &settings)?;
+
+        self.state_for_executable(app, executable).await
     }
 
     pub async fn set_custom_path(&self, app: &AppHandle, path: &str) -> Result<AdbState, AppError> {
@@ -67,10 +148,18 @@ impl AdbClient {
         self.state(app).await
     }
 
-    async fn state_for_executable(&self, executable: AdbExecutable) -> Result<AdbState, AppError> {
+    async fn state_for_executable(
+        &self,
+        app: &AppHandle,
+        executable: AdbExecutable,
+    ) -> Result<AdbState, AppError> {
         let version: AdbVersion = self.version(&executable).await?;
         let devices: Vec<AdbDevice> = self.devices(&executable).await?;
-        let selected_device: Option<AdbDevice> = Self::select_device(&devices);
+        let preferred_serial: Option<String> = AdbDiscovery::load_settings(app)
+            .ok()
+            .and_then(|settings| settings.selected_device_serial)
+            .filter(|serial| devices.iter().any(|device| &device.serial_number == serial));
+        let selected_device: Option<AdbDevice> = Self::select_device(&devices, preferred_serial.as_deref());
         let status: AdbConnectionStatus = Self::connection_status(&devices);
         let message: String = Self::status_message(&status);
 
@@ -98,7 +187,17 @@ impl AdbClient {
         AdbParser::parse_devices(&output.stdout)
     }
 
-    fn select_device(devices: &[AdbDevice]) -> Option<AdbDevice> {
+    fn select_device(devices: &[AdbDevice], preferred_serial: Option<&str>) -> Option<AdbDevice> {
+        if let Some(serial) = preferred_serial {
+            if let Some(device) = devices
+                .iter()
+                .find(|device| device.serial_number == serial)
+                .filter(|device| device.state == AdbDeviceState::Connected)
+            {
+                return Some(device.clone());
+            }
+        }
+
         devices
             .iter()
             .find(|device| device.state == AdbDeviceState::Connected)
@@ -160,21 +259,22 @@ impl AdbClient {
     async fn resolve_target(&self, app: &AppHandle) -> Result<(AdbExecutable, AdbDevice), AppError> {
         let adb_state: AdbState = self.state(app).await?;
 
-        if adb_state.status != AdbConnectionStatus::Connected {
-            return Err(AppError::Parse {
-                message: "No connected Android device is available for this operation.".to_string(),
-                command_output: String::new(),
-            });
-        }
-
         let executable: AdbExecutable = adb_state.executable.ok_or_else(|| AppError::Parse {
             message: "ADB executable was missing from the connected state.".to_string(),
             command_output: String::new(),
         })?;
+
         let device: AdbDevice = adb_state.selected_device.ok_or_else(|| AppError::Parse {
             message: "Connected ADB state did not include an active device.".to_string(),
             command_output: String::new(),
         })?;
+
+        if device.state != AdbDeviceState::Connected {
+            return Err(AppError::Parse {
+                message: "The selected Android device is not in a connected state.".to_string(),
+                command_output: String::new(),
+            });
+        }
 
         Ok((executable, device))
     }
@@ -360,4 +460,16 @@ impl Default for AdbClient {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// Combine stdout then stderr into a single trimmed string for error messages.
+fn out_text(output: &CommandOutput) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if !output.stdout.trim().is_empty() {
+        parts.push(output.stdout.trim().to_string());
+    }
+    if !output.stderr.trim().is_empty() {
+        parts.push(output.stderr.trim().to_string());
+    }
+    parts.join(" / ")
 }

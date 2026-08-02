@@ -46,6 +46,24 @@ pub async fn reconnect_device(app: AppHandle) -> Result<AdbState, AppError> {
 }
 
 #[tauri::command]
+pub async fn connect_wireless(app: AppHandle, host_port: String) -> Result<AdbState, AppError> {
+    let client: AdbClient = AdbClient::new();
+
+    client.connect(&app, &host_port).await
+}
+
+#[tauri::command]
+pub async fn pair_wireless(
+    app: AppHandle,
+    host_port: String,
+    pairing_code: String,
+) -> Result<AdbState, AppError> {
+    let client: AdbClient = AdbClient::new();
+
+    client.pair(&app, &host_port, &pairing_code).await
+}
+
+#[tauri::command]
 pub async fn set_custom_adb_path(app: AppHandle, path: String) -> Result<AdbState, AppError> {
     let client: AdbClient = AdbClient::new();
 
@@ -57,6 +75,13 @@ pub async fn clear_custom_adb_path(app: AppHandle) -> Result<AdbState, AppError>
     let client: AdbClient = AdbClient::new();
 
     client.clear_custom_path(&app).await
+}
+
+#[tauri::command]
+pub async fn select_device(app: AppHandle, serial: String) -> Result<AdbState, AppError> {
+    let client: AdbClient = AdbClient::new();
+
+    client.set_active_device(&app, &serial).await
 }
 
 #[tauri::command]

@@ -16,6 +16,7 @@ impl AdbDiscovery {
         if !settings_path.exists() {
             return Ok(AdbSettings {
                 custom_adb_path: None,
+                selected_device_serial: None,
             });
         }
 
@@ -91,18 +92,16 @@ impl AdbDiscovery {
     pub fn set_custom_path(app: &AppHandle, path: &str) -> Result<AdbSettings, AppError> {
         let executable: AdbExecutable =
             Self::validate_candidate(path, AdbExecutableSource::Custom)?;
-        let settings: AdbSettings = AdbSettings {
-            custom_adb_path: Some(executable.path),
-        };
+        let mut settings: AdbSettings = Self::load_settings(app)?;
+        settings.custom_adb_path = Some(executable.path);
 
         Self::save_settings(app, &settings)?;
         Ok(settings)
     }
 
     pub fn clear_custom_path(app: &AppHandle) -> Result<AdbSettings, AppError> {
-        let settings: AdbSettings = AdbSettings {
-            custom_adb_path: None,
-        };
+        let mut settings: AdbSettings = Self::load_settings(app)?;
+        settings.custom_adb_path = None;
 
         Self::save_settings(app, &settings)?;
         Ok(settings)

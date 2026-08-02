@@ -44,4 +44,5 @@ export type AdbState = {
 
 export type AdbSettings = {
   customAdbPath: string | null;
+  selectedDeviceSerial: string | null;
 };

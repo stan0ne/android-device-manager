@@ -1,10 +1,13 @@
 import { create } from "zustand";
 import {
   clearCustomAdbPath,
+  connectWireless,
   getAdbSettings,
   getDeviceCapabilities,
+  pairWireless,
   reconnectDevice,
   refreshAdbState,
+  selectDevice as selectDeviceCommand,
   setCustomAdbPath,
 } from "@/services/tauri-commands";
 import type { AdbSettings, AdbState } from "@/types/adb";
@@ -22,6 +25,9 @@ type AdbStore = {
   load: () => Promise<void>;
   refresh: () => Promise<void>;
   reconnect: () => Promise<void>;
+  connect: (hostPort: string) => Promise<void>;
+  pair: (hostPort: string, pairingCode: string) => Promise<void>;
+  selectDevice: (serial: string) => Promise<void>;
   setCustomPath: (path: string) => Promise<void>;
   clearCustomPath: () => Promise<void>;
 };
@@ -112,6 +118,45 @@ export const useAdbStore = create<AdbStore>((set) => ({
       set({ state, capabilities, status: "ready", error: null });
     } catch (error: unknown) {
       set({ status: "error", error: asAppError(error) });
+    }
+  },
+  connect: async (hostPort: string) => {
+    set({ status: "loading", error: null });
+
+    try {
+      const state: AdbState = await connectWireless(hostPort);
+      const capabilities: DeviceCapabilities | null = await loadCapabilitiesIfConnected(state);
+
+      set({ state, capabilities, status: "ready", error: null });
+    } catch (error: unknown) {
+      set({ status: "error", error: asAppError(error) });
+      throw error;
+    }
+  },
+  pair: async (hostPort: string, pairingCode: string) => {
+    set({ status: "loading", error: null });
+
+    try {
+      const state: AdbState = await pairWireless(hostPort, pairingCode);
+      const capabilities: DeviceCapabilities | null = await loadCapabilitiesIfConnected(state);
+
+      set({ state, capabilities, status: "ready", error: null });
+    } catch (error: unknown) {
+      set({ status: "error", error: asAppError(error) });
+      throw error;
+    }
+  },
+  selectDevice: async (serial: string) => {
+    set({ status: "loading", error: null });
+
+    try {
+      const state: AdbState = await selectDeviceCommand(serial);
+      const capabilities: DeviceCapabilities | null = await loadCapabilitiesIfConnected(state);
+
+      set({ state, capabilities, status: "ready", error: null });
+    } catch (error: unknown) {
+      set({ status: "error", error: asAppError(error) });
+      throw error;
     }
   },
   setCustomPath: async (path: string) => {

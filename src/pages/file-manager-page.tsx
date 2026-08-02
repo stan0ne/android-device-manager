@@ -47,6 +47,15 @@ export function FileManagerPage(): ReactElement {
   const adbState = useAdbStore((state) => state.state);
   const connected: boolean = adbState?.status === "connected";
 
+  const prevConnected = useRef<boolean>(connected);
+
+  useEffect(() => {
+    if (prevConnected.current !== connected) {
+      prevConnected.current = connected;
+      void loadState();
+    }
+  }, [connected, loadState]);
+
   const [confirmOpen, setConfirmOpen] = useState<boolean>(false);
   const [newFolderName, setNewFolderName] = useState<string>("");
   const [showNewFolder, setShowNewFolder] = useState<boolean>(false);

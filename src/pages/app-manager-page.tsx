@@ -59,8 +59,17 @@ export function AppManagerPage(): ReactElement {
   const adbState = useAdbStore((state) => state.state);
   const connected: boolean = adbState?.status === "connected";
 
+  const prevConnected = useRef<boolean>(connected);
+
   useEffect(() => {
-    if (status !== "ready") {
+    if (prevConnected.current !== connected) {
+      prevConnected.current = connected;
+      void load();
+    }
+  }, [connected, load]);
+
+  useEffect(() => {
+    if (status === "idle") {
       setFilter({ appType: null, enabled: null, query: "" });
       void (async () => {
         try {

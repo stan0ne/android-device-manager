@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.2.0] — 2026-08-02
+
+### Added
+- **Kablosuz ADB bağlantısı** — uygulama içinden `adb connect`/`adb pair` ile Wi-Fi üzerinden cihaz bağlama. Yeni `connect_dialog`'ta USB tarama + kablosuz `Connect` (IP:port) ve `Pair` (6 haneli kod) akışları.
+- **Cihaz seçici** — bağlı birden fazla ADB kaydı (örn. aynı cihazın USB + wireless görünümü) olduğunda toolbar'daki dropdown ile aktif cihaz seçimi. Seçim `adb_settings.json`'a kalıcı olarak kaydedilir; `resolve_target` seçili cihazın state'ine göre çalışır (çoklu cihazda da seçilenle işlem yapılabilir).
+- **Toolbar ik� tooltipleri** — tüm ikonlara hover bilgisi (1.5s gecikmeli, temaya uygun balon); ikonlar büyütüldü (h-4→h-5).
+- **Hata yakalayıcılar** — `ErrorBoundary` + global uncaught error/rejection yakalayıcı: Runtime hatası beyaz ekran yerine kırmızı ekranda mesaj/stack gösterir.
+- **Connect dialogu otomatik açılış** — uygulama açılışında cihaz bağlı değilse dialog kendiliğinden açılır.
+
+### Fixed
+- **Boş/beyaz ekran** — `DeviceSelector`'daki zustand selector (her çağrıda yeni dizi döndüren `?? []`) React `useSyncExternalStore` sonsuz döngüsüne yol açıyordu; stable reference selector ile düzeltildi.
+- **vite dev sunucusu boş ekran** — `server.host: "0.0.0.0"` eklendi; tauri dev'in IPv6-only bind nedeniyle frontend'e bağlanamaması giderildi.
+- **Dashboard bağlantı sonrası güncelleme** — ADB bağlantı durumu değişince dashboard yeniden yüklenir; "Multiple devices connected" boş ekranı eklendi.
+- **Bağlantı kopunca gerçek bilgi** — App/File manager ADB bağlantısını dinler; disconnect olunca "No Android device connected" gösterir (eski veriyi tutmaz).
+- **Tauri command argüman eşleşme** — `host_port`/`pairing_code` → Tauri'nin beklediği `hostPort`/`pairingCode`; Connect dialogu `instanceof Error` yerine `AppError.message`'ı gösterir + pair başarı sonrası otomatik kapanır.
+- **Ayarlar koruması** — `set_custom_path`/`clear_custom_path` mevcut `selected_device_serial`'i sıfırlamaz.
+
 ## [1.1.0] — 2026-08-01
 
 ### Added

@@ -1,7 +1,10 @@
-import { useEffect, useState, type FormEvent, type ReactElement } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactElement } from "react";
 import { CircleHelp, Moon, PlugZap, RefreshCw, RotateCcw, Sun, Wifi, WifiOff, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
+import { ConnectDialog } from "@/components/common/connect-dialog";
+import { DeviceSelector } from "@/components/common/device-selector";
 import { NotificationBell } from "@/components/common/notification-bell";
 import { useAdbStore } from "@/stores/adb-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -45,14 +48,28 @@ export function TopToolbar(): ReactElement {
   const setCustomPath: (path: string) => Promise<void> = useAdbStore((state) => state.setCustomPath);
   const clearCustomPath: () => Promise<void> = useAdbStore((state) => state.clearCustomPath);
   const [pathInput, setPathInput] = useState<string>("");
+  const [connectOpen, setConnectOpen] = useState<boolean>(false);
   const isLoading: boolean = adbStatus === "loading";
   const status: AdbConnectionStatus | null = adbState?.status ?? null;
   const statusLabel: string = status === null ? "Checking ADB" : statusLabels[status];
   const description: string = adbError?.message ?? labelForState(adbState);
+  const hasDevice: boolean = status === "connected";
 
   useEffect(() => {
     setPathInput(settings?.customAdbPath ?? "");
   }, [settings]);
+
+  const hasAutoOpenedConnect = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (hasAutoOpenedConnect.current) return;
+    if (adbState === null) return;
+
+    hasAutoOpenedConnect.current = true;
+    if (adbState.status !== "connected" && adbState.status !== "multiple_devices") {
+      setConnectOpen(true);
+    }
+  }, [adbState]);
 
   const submitPath = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -94,24 +111,39 @@ export function TopToolbar(): ReactElement {
         </Button>
       </form>
       <div className="flex shrink-0 items-center gap-1">
-        <Button asChild={false} aria-label="Reconnect device" disabled={isLoading} onClick={() => void reconnect()} size="icon" type="button" variant="outline">
-          <RotateCcw className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <Button asChild={false} aria-label="Refresh ADB state" disabled={isLoading} onClick={() => void refresh()} size="icon" type="button" variant="outline">
-          <RefreshCw className="h-4 w-4" aria-hidden="true" />
-        </Button>
+        <DeviceSelector />
+        <Tooltip content="Connect a device over USB or wireless ADB">
+          <Button asChild={false} onClick={() => setConnectOpen(true)} size="icon" type="button" variant="outline">
+            <PlugZap className="h-5 w-5" aria-hidden="true" />
+          </Button>
+        </Tooltip>
+        <Tooltip content="Reconnect the current ADB device">
+          <Button asChild={false} disabled={isLoading} onClick={() => void reconnect()} size="icon" type="button" variant="outline">
+            <RotateCcw className="h-5 w-5" aria-hidden="true" />
+          </Button>
+        </Tooltip>
+        <Tooltip content="Refresh ADB connection state">
+          <Button asChild={false} disabled={isLoading} onClick={() => void refresh()} size="icon" type="button" variant="outline">
+            <RefreshCw className="h-5 w-5" aria-hidden="true" />
+          </Button>
+        </Tooltip>
         <NotificationBell />
-        <Button asChild={false} aria-label="About" onClick={() => setAboutOpen(true)} size="icon" type="button" variant="outline">
-          <CircleHelp className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <Button asChild={false} aria-label="Toggle theme" onClick={toggleTheme} size="icon" type="button" variant="outline">
-          {theme === "dark" ? (
-            <Sun className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <Moon className="h-4 w-4" aria-hidden="true" />
-          )}
-        </Button>
+        <Tooltip content="About this app">
+          <Button asChild={false} onClick={() => setAboutOpen(true)} size="icon" type="button" variant="outline">
+            <CircleHelp className="h-5 w-5" aria-hidden="true" />
+          </Button>
+        </Tooltip>
+        <Tooltip content="Switch between light and dark theme">
+          <Button asChild={false} onClick={toggleTheme} size="icon" type="button" variant="outline">
+            {theme === "dark" ? (
+              <Sun className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Moon className="h-5 w-5" aria-hidden="true" />
+            )}
+          </Button>
+        </Tooltip>
       </div>
+      <ConnectDialog hasDevice={hasDevice} onClose={() => setConnectOpen(false)} open={connectOpen} />
     </header>
   );
 }

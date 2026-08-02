@@ -69,4 +69,5 @@ pub struct AdbState {
 #[serde(rename_all = "camelCase")]
 pub struct AdbSettings {
     pub custom_adb_path: Option<String>,
+    pub selected_device_serial: Option<String>,
 }

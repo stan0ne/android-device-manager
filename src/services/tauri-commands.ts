@@ -69,12 +69,24 @@ export async function reconnectDevice(): Promise<AdbState> {
   return invokeCommand<AdbState>("reconnect_device", {});
 }
 
+export async function connectWireless(hostPort: string): Promise<AdbState> {
+  return invokeCommand<AdbState>("connect_wireless", { hostPort });
+}
+
+export async function pairWireless(hostPort: string, pairingCode: string): Promise<AdbState> {
+  return invokeCommand<AdbState>("pair_wireless", { hostPort, pairingCode });
+}
+
 export async function setCustomAdbPath(path: string): Promise<AdbState> {
   return invokeCommand<AdbState>("set_custom_adb_path", { path });
 }
 
 export async function clearCustomAdbPath(): Promise<AdbState> {
   return invokeCommand<AdbState>("clear_custom_adb_path", {});
+}
+
+export async function selectDevice(serial: string): Promise<AdbState> {
+  return invokeCommand<AdbState>("select_device", { serial });
 }
 
 export async function getDashboardState(): Promise<DashboardState> {

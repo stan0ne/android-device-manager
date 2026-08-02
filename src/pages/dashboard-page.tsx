@@ -14,13 +14,14 @@ export function DashboardPage(): ReactElement {
   const dashboardState: DashboardState | null = useDashboardStore((state) => state.state);
   const error = useDashboardStore((state) => state.error);
   const load: () => Promise<void> = useDashboardStore((state) => state.load);
+  const capsStatus = useAdbStore((state) => state.status);
+  const selectedSerial = useAdbStore((state) => state.state?.selectedDevice?.serialNumber ?? null);
+  const deviceStatus = useAdbStore((state) => state.state?.status ?? null);
   const capabilities: DeviceCapabilities | null = useAdbStore((state) => state.capabilities);
 
   useEffect(() => {
-    if (status !== "ready") {
-      void load();
-    }
-  }, [load, status]);
+    void load();
+  }, [load, capsStatus, selectedSerial, deviceStatus]);
 
   if (status === "loading" || status === "idle") {
     return (
@@ -62,6 +63,16 @@ export function DashboardPage(): ReactElement {
         description="Reconnect the USB cable or use the reconnect action from the toolbar."
         icon={<AlertTriangle className="h-6 w-6" aria-hidden="true" />}
         title="Device is offline"
+      />
+    );
+  }
+
+  if (dashboardState?.adbState.status === "multiple_devices") {
+    return (
+      <EmptyState
+        description="Multiple Android devices are connected. Disconnect the ones you are not using, keeping a single device connected."
+        icon={<Smartphone className="h-6 w-6" aria-hidden="true" />}
+        title="Multiple devices connected"
       />
     );
   }
