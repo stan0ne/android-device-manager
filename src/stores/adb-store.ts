@@ -24,7 +24,7 @@ type AdbStore = {
   error: AppError | null;
   load: () => Promise<void>;
   refresh: () => Promise<void>;
-  poll: () => Promise<void>;
+  poll: () => Promise<AdbState | null>;
   reconnect: () => Promise<void>;
   connect: (hostPort: string) => Promise<void>;
   pair: (hostPort: string, pairingCode: string) => Promise<void>;
@@ -124,8 +124,11 @@ export const useAdbStore = create<AdbStore>((set, get) => ({
         : get().capabilities;
 
       set({ state, capabilities, status: "ready", error: null });
+
+      return state;
     } catch {
       // keep the last known state; transient ADB failures are silent during polling
+      return null;
     }
   },
   reconnect: async () => {

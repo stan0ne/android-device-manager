@@ -17,6 +17,7 @@ export function DeviceInfoPage(): ReactElement {
   const refreshUsage: () => Promise<void> = useDeviceInfoStore((state) => state.refreshUsage);
   const usage = useDeviceInfoStore((state) => state.usage);
   const capabilities: DeviceCapabilities | null = useAdbStore((state) => state.capabilities);
+  const adbStatus = useAdbStore((state) => state.state?.status ?? null);
 
   useEffect(() => {
     if (status !== "ready") {
@@ -41,19 +42,7 @@ export function DeviceInfoPage(): ReactElement {
     return <LoadingView label="Loading device information..." />;
   }
 
-  if (error !== null) {
-    return <ErrorView message={error.message} title="Device information could not be loaded" />;
-  }
-
-  if (deviceInfoState?.info !== undefined && deviceInfoState.info !== null) {
-    return (
-      <div className="h-full overflow-auto p-6">
-        <DeviceInfoView capabilities={capabilities} info={deviceInfoState.info} usage={usage} />
-      </div>
-    );
-  }
-
-  if (deviceInfoState?.adbState.status === "unauthorized") {
+  if (adbStatus === "unauthorized") {
     return (
       <EmptyState
         description="Authorize this computer from the Android device, then refresh the ADB connection."
@@ -63,13 +52,35 @@ export function DeviceInfoPage(): ReactElement {
     );
   }
 
-  if (deviceInfoState?.adbState.status === "offline") {
+  if (adbStatus === "offline") {
     return (
       <EmptyState
         description="Reconnect the USB cable or use the reconnect action from the toolbar."
         icon={<AlertTriangle className="h-6 w-6" aria-hidden="true" />}
         title="Device is offline"
       />
+    );
+  }
+
+  if (adbStatus !== "connected" && adbStatus !== "multiple_devices") {
+    return (
+      <EmptyState
+        description="Connect an Android device over ADB to view categorized device information."
+        icon={<Info className="h-6 w-6" aria-hidden="true" />}
+        title="No Android device connected"
+      />
+    );
+  }
+
+  if (error !== null) {
+    return <ErrorView message={error.message} title="Device information could not be loaded" />;
+  }
+
+  if (deviceInfoState?.info !== undefined && deviceInfoState.info !== null) {
+    return (
+      <div className="h-full overflow-auto p-6">
+        <DeviceInfoView capabilities={capabilities} info={deviceInfoState.info} usage={usage} />
+      </div>
     );
   }
 

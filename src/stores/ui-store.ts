@@ -7,9 +7,11 @@ type UiState = {
   activePageId: PageId;
   theme: Theme;
   aboutOpen: boolean;
+  settingsOpen: boolean;
   setActivePageId: (pageId: PageId) => void;
   toggleTheme: () => void;
   setAboutOpen: (open: boolean) => void;
+  setSettingsOpen: (open: boolean) => void;
 };
 
 function applyTheme(theme: Theme): Theme {
@@ -21,6 +23,7 @@ export const useUiStore = create<UiState>((set) => ({
   activePageId: "dashboard",
   theme: applyTheme("dark"),
   aboutOpen: false,
+  settingsOpen: false,
   setActivePageId: (pageId: PageId) => set({ activePageId: pageId }),
   toggleTheme: () =>
     set((state: UiState) => {
@@ -31,4 +34,5 @@ export const useUiStore = create<UiState>((set) => ({
       };
     }),
   setAboutOpen: (open: boolean) => set({ aboutOpen: open }),
+  setSettingsOpen: (open: boolean) => set({ settingsOpen: open }),
 }));

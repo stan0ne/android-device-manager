@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactElement } from "react";
-import { CircleHelp, Moon, PlugZap, RefreshCw, RotateCcw, Sun, Wifi, WifiOff, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
+import { CircleHelp, Moon, PlugZap, RefreshCw, RotateCcw, Settings2, Sun, Wifi, WifiOff } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -39,25 +39,18 @@ export function TopToolbar(): ReactElement {
   const theme: "light" | "dark" = useUiStore((state) => state.theme);
   const toggleTheme: () => void = useUiStore((state) => state.toggleTheme);
   const setAboutOpen: (open: boolean) => void = useUiStore((state) => state.setAboutOpen);
+  const setSettingsOpen: (open: boolean) => void = useUiStore((state) => state.setSettingsOpen);
   const adbStatus = useAdbStore((state) => state.status);
   const adbState: AdbState | null = useAdbStore((state) => state.state);
   const adbError = useAdbStore((state) => state.error);
-  const settings = useAdbStore((state) => state.settings);
   const refresh: () => Promise<void> = useAdbStore((state) => state.refresh);
   const reconnect: () => Promise<void> = useAdbStore((state) => state.reconnect);
-  const setCustomPath: (path: string) => Promise<void> = useAdbStore((state) => state.setCustomPath);
-  const clearCustomPath: () => Promise<void> = useAdbStore((state) => state.clearCustomPath);
-  const [pathInput, setPathInput] = useState<string>("");
   const [connectOpen, setConnectOpen] = useState<boolean>(false);
   const isLoading: boolean = adbStatus === "loading";
   const status: AdbConnectionStatus | null = adbState?.status ?? null;
   const statusLabel: string = status === null ? "Checking ADB" : statusLabels[status];
   const description: string = adbError?.message ?? labelForState(adbState);
   const hasDevice: boolean = status === "connected";
-
-  useEffect(() => {
-    setPathInput(settings?.customAdbPath ?? "");
-  }, [settings]);
 
   const hasAutoOpenedConnect = useRef<boolean>(false);
 
@@ -70,12 +63,6 @@ export function TopToolbar(): ReactElement {
       setConnectOpen(true);
     }
   }, [adbState]);
-
-  const submitPath = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    if (pathInput.trim().length === 0) return;
-    void setCustomPath(pathInput.trim());
-  };
 
   const isOnline: boolean = status === "connected";
 
@@ -93,23 +80,6 @@ export function TopToolbar(): ReactElement {
         <Badge tone={toneForStatus(status)}>{isLoading ? "Checking" : statusLabel}</Badge>
         <span className="truncate text-sm text-muted-foreground">{description}</span>
       </div>
-      <form className="hidden min-w-[360px] max-w-[520px] flex-1 items-center gap-2 lg:flex" onSubmit={submitPath}>
-        <input
-          aria-label="Custom ADB executable path"
-          className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-ring"
-          onChange={(event) => setPathInput(event.target.value)}
-          placeholder="Custom ADB path"
-          type="text"
-          value={pathInput}
-        />
-        <Button asChild={false} disabled={isLoading || pathInput.trim().length === 0} type="submit" variant="outline">
-          <PlugZap className="h-4 w-4" aria-hidden="true" />
-          <span>Set</span>
-        </Button>
-        <Button asChild={false} aria-label="Clear custom ADB path" disabled={isLoading} onClick={() => void clearCustomPath()} size="icon" type="button" variant="outline">
-          <X className="h-4 w-4" aria-hidden="true" />
-        </Button>
-      </form>
       <div className="flex shrink-0 items-center gap-1">
         <DeviceSelector />
         <Tooltip content="Connect a device over USB or wireless ADB">
@@ -125,6 +95,11 @@ export function TopToolbar(): ReactElement {
         <Tooltip content="Refresh ADB connection state">
           <Button asChild={false} disabled={isLoading} onClick={() => void refresh()} size="icon" type="button" variant="outline">
             <RefreshCw className="h-5 w-5" aria-hidden="true" />
+          </Button>
+        </Tooltip>
+        <Tooltip content="ADB settings">
+          <Button asChild={false} onClick={() => setSettingsOpen(true)} size="icon" type="button" variant="outline">
+            <Settings2 className="h-5 w-5" aria-hidden="true" />
           </Button>
         </Tooltip>
         <NotificationBell />

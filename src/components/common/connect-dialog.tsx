@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import { Loader2, PlugZap, Usb, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAdbStore } from "@/stores/adb-store";
+import type { AdbState } from "@/types/adb";
 
 type ConnectDialogProps = {
   open: boolean;
@@ -85,8 +86,10 @@ export function ConnectDialog(props: ConnectDialogProps): ReactElement | null {
     clearMessages();
     if (hostPort.trim().length === 0 || pairingCode.trim().length === 0) return;
 
-    void pair(hostPort.trim(), pairingCode.trim())
-      .then(() => {
+    void (async (): Promise<void> => {
+      try {
+        await pair(hostPort.trim(), pairingCode.trim());
+
         const adbState = useAdbStore.getState().state;
         const status: string | undefined = adbState?.status;
 
@@ -96,16 +99,34 @@ export function ConnectDialog(props: ConnectDialogProps): ReactElement | null {
           return;
         }
 
+        // The wireless device usually connects shortly after pairing. Wait a
+        // moment for it to appear before falling back to the connect tab.
+        for (let attempt: number = 0; attempt < 8; attempt += 1) {
+          await delay(500);
+          const refreshed: AdbState | null = await useAdbStore.getState().poll();
+
+          if (refreshed === null) continue;
+
+          const hydrated: string | undefined = useAdbStore.getState().state?.status;
+          if (hydrated === "connected" || hydrated === "multiple_devices") {
+            setActionSuccess(`Paired and connected to ${hostPort.trim()}.`);
+            props.onClose();
+            return;
+          }
+        }
+
         setHostPort(`${hostWithoutPort(hostPort.trim())}:`);
         setFlow("connect");
         setActionSuccess(
           `Paired with ${hostPort.trim()}. The device is paired but not yet connected — enter its connection port below to finish.`,
         );
-      })
-      .catch((error: unknown) => {
+      } catch (error: unknown) {
         setActionError(`Pairing failed: ${errorMessage(error)}`);
-      });
+      }
+    })();
   };
+
+  const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
   const doUsbActions = (): void => {
     clearMessages();
