@@ -25,7 +25,12 @@ impl<'a> AppListReader<'a> {
         Self { runner }
     }
 
-    async fn shell(&self, executable: &AdbExecutable, device: &AdbDevice, command: &str) -> Result<String, AppError> {
+    async fn shell(
+        &self,
+        executable: &AdbExecutable,
+        device: &AdbDevice,
+        command: &str,
+    ) -> Result<String, AppError> {
         let args: Vec<String> = shell_command(&device.serial_number, command);
         let output: CommandOutput = self.runner.run(&executable.path, &args).await?;
 
@@ -42,13 +47,19 @@ impl<'a> AppListReader<'a> {
         sort: &AppSort,
     ) -> Result<Vec<InstalledApp>, AppError> {
         emit_progress(app, "Reading installed packages", 0, 5);
-        let listed: String = self.shell(executable, device, "pm list packages -f").await?;
+        let listed: String = self
+            .shell(executable, device, "pm list packages -f")
+            .await?;
 
         emit_progress(app, "Identifying system packages", 1, 5);
-        let system_output: String = self.shell(executable, device, "pm list packages -s").await?;
+        let system_output: String = self
+            .shell(executable, device, "pm list packages -s")
+            .await?;
 
         emit_progress(app, "Identifying disabled packages", 2, 5);
-        let disabled_output: String = self.shell(executable, device, "pm list packages -d").await?;
+        let disabled_output: String = self
+            .shell(executable, device, "pm list packages -d")
+            .await?;
 
         let entries: Vec<(String, String)> = parse_package_entries(&listed);
         let system_set: std::collections::HashSet<String> = parse_package_names(&system_output);
@@ -103,7 +114,12 @@ impl<'a> AppListReader<'a> {
         finish_progress(app);
 
         // Spawn background task to resolve and emit proper app labels
-        spawn_label_resolution(app.clone(), executable.clone(), device.clone(), sorted.clone());
+        spawn_label_resolution(
+            app.clone(),
+            executable.clone(),
+            device.clone(),
+            sorted.clone(),
+        );
 
         Ok(sorted)
     }
@@ -117,7 +133,9 @@ impl<'a> AppListReader<'a> {
         package: &str,
     ) -> Result<InstalledApp, AppError> {
         emit_progress(app, "Resolving package path", 0, 3);
-        let path_output: String = self.shell(executable, device, &format!("pm path {package}")).await?;
+        let path_output: String = self
+            .shell(executable, device, &format!("pm path {package}"))
+            .await?;
         let apk_path: String = parse_pm_path(&path_output).ok_or_else(|| AppError::Parse {
             message: format!("Could not resolve the APK path for {package}."),
             command_output: path_output,
@@ -197,15 +215,18 @@ fn apply_filter(apps: Vec<InstalledApp>, filter: &AppFilter) -> Vec<InstalledApp
 }
 
 fn apply_sort(mut apps: Vec<InstalledApp>, sort: &AppSort) -> Vec<InstalledApp> {
-    let comparator: Box<dyn Fn(&InstalledApp, &InstalledApp) -> std::cmp::Ordering> = match sort.field {
-        crate::apps::types::AppSortField::Name => {
-            Box::new(|a, b| a.app_name.to_lowercase().cmp(&b.app_name.to_lowercase()))
-        }
-        crate::apps::types::AppSortField::Package => Box::new(|a, b| a.package_name.cmp(&b.package_name)),
-        crate::apps::types::AppSortField::InstallTime => {
-            Box::new(|a, b| a.installed_at.cmp(&b.installed_at))
-        }
-    };
+    let comparator: Box<dyn Fn(&InstalledApp, &InstalledApp) -> std::cmp::Ordering> =
+        match sort.field {
+            crate::apps::types::AppSortField::Name => {
+                Box::new(|a, b| a.app_name.to_lowercase().cmp(&b.app_name.to_lowercase()))
+            }
+            crate::apps::types::AppSortField::Package => {
+                Box::new(|a, b| a.package_name.cmp(&b.package_name))
+            }
+            crate::apps::types::AppSortField::InstallTime => {
+                Box::new(|a, b| a.installed_at.cmp(&b.installed_at))
+            }
+        };
 
     apps.sort_by(comparator);
 
@@ -250,7 +271,10 @@ fn finish_progress(app: &tauri::AppHandle) {
 
 fn is_placeholder_label(label: &str, package_name: &str) -> bool {
     let l: &str = label.trim();
-    l.is_empty() || l == package_name || l.starts_with("0x") || l.chars().all(|c| c.is_ascii_digit())
+    l.is_empty()
+        || l == package_name
+        || l.starts_with("0x")
+        || l.chars().all(|c| c.is_ascii_digit())
 }
 
 static LABEL_RESOLUTION_DONE: AtomicBool = AtomicBool::new(false);
@@ -304,15 +328,8 @@ async fn label_resolution_task(
     for strategy in strategies {
         match strategy {
             LabelStrategy::ShowLabel => {
-                resolve_from_show_label(
-                    app,
-                    &runner,
-                    &exec_path,
-                    device,
-                    apps,
-                    &mut resolved,
-                )
-                .await;
+                resolve_from_show_label(app, &runner, &exec_path, device, apps, &mut resolved)
+                    .await;
             }
             LabelStrategy::DumpsysApplicationInfo => {
                 // dumpsys labels were already resolved into `app_name` by
@@ -480,8 +497,8 @@ async fn resolve_from_apk(
             continue; // no resolvable APK path
         }
 
-        let tmp: std::path::PathBuf = std::env::temp_dir()
-            .join(format!("aal_{}.apk", sanitize(&app_info.package_name)));
+        let tmp: std::path::PathBuf =
+            std::env::temp_dir().join(format!("aal_{}.apk", sanitize(&app_info.package_name)));
         let pull_args: Vec<String> = device_prefix(&device.serial_number)
             .into_iter()
             .chain([

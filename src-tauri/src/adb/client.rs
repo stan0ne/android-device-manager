@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::time::Duration;
 
 use tauri::AppHandle;
@@ -47,7 +48,10 @@ impl AdbClient {
         let executable: AdbExecutable = AdbDiscovery::resolve(app)?;
         let connect_args: Vec<String> = vec!["connect".to_string(), host_port.to_string()];
 
-        let output: CommandOutput = self.runner.run_allow_failure(&executable.path, &connect_args).await?;
+        let output: CommandOutput = self
+            .runner
+            .run_allow_failure(&executable.path, &connect_args)
+            .await?;
 
         if output.status_code != Some(0) {
             let detail: String = out_text(&output);
@@ -64,7 +68,22 @@ impl AdbClient {
         }
 
         // `adb connect` may print "connected to …" but the device still needs
-        // a moment to become visible; re-read the device list afterwards.
+        // a moment to become visible; poll the device list until the target
+        // appears (a few quick attempts) so the returned state is not an
+        // empty `NoDevice` snapshot.
+        let target: String = host_port.to_string();
+        let mut attempts: u8 = 0;
+        while attempts < 12 {
+            let devices: Vec<AdbDevice> = self.devices(&executable).await?;
+
+            if devices.iter().any(|device| device.serial_number == target) {
+                break;
+            }
+
+            attempts += 1;
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        }
+
         self.state_for_executable(app, executable).await
     }
 
@@ -82,7 +101,10 @@ impl AdbClient {
             pairing_code.to_string(),
         ];
 
-        let output: CommandOutput = self.runner.run_allow_failure(&executable.path, &pair_args).await?;
+        let output: CommandOutput = self
+            .runner
+            .run_allow_failure(&executable.path, &pair_args)
+            .await?;
 
         if output.status_code != Some(0) {
             let detail = out_text(&output);
@@ -120,13 +142,19 @@ impl AdbClient {
         &self.runner
     }
 
-    pub async fn set_active_device(&self, app: &AppHandle, serial: &str) -> Result<AdbState, AppError> {
+    pub async fn set_active_device(
+        &self,
+        app: &AppHandle,
+        serial: &str,
+    ) -> Result<AdbState, AppError> {
         let executable: AdbExecutable = AdbDiscovery::resolve(app)?;
         let devices: Vec<AdbDevice> = self.devices(&executable).await?;
 
         if !devices.iter().any(|device| device.serial_number == serial) {
             return Err(AppError::Parse {
-                message: format!("The device '{serial}' was not found among connected USB and wireless devices."),
+                message: format!(
+                    "The device '{serial}' was not found among connected USB and wireless devices."
+                ),
                 command_output: String::new(),
             });
         }
@@ -159,7 +187,8 @@ impl AdbClient {
             .ok()
             .and_then(|settings| settings.selected_device_serial)
             .filter(|serial| devices.iter().any(|device| &device.serial_number == serial));
-        let selected_device: Option<AdbDevice> = Self::select_device(&devices, preferred_serial.as_deref());
+        let selected_device: Option<AdbDevice> =
+            Self::select_device(&devices, preferred_serial.as_deref());
         let status: AdbConnectionStatus = Self::connection_status(&devices);
         let message: String = Self::status_message(&status);
 
@@ -206,16 +235,13 @@ impl AdbClient {
     }
 
     fn connection_status(devices: &[AdbDevice]) -> AdbConnectionStatus {
-        let connected_count: usize = devices
-            .iter()
-            .filter(|device| device.state == AdbDeviceState::Connected)
-            .count();
+        let connected_physical_count: usize = Self::physical_connected_count(devices);
 
-        if connected_count > 1 {
+        if connected_physical_count > 1 {
             return AdbConnectionStatus::MultipleDevices;
         }
 
-        if connected_count == 1 {
+        if connected_physical_count == 1 {
             return AdbConnectionStatus::Connected;
         }
 
@@ -234,6 +260,53 @@ impl AdbClient {
         }
 
         AdbConnectionStatus::NoDevice
+    }
+
+    /// A single physical device may expose multiple ADB connections (e.g. IP:port and an
+    /// mDNS-style `adb-<serial>._adb-tls-connect._tcp` entry with the same model/device).
+    /// Count only unique physical devices based on their model + device identity.
+    fn physical_connected_count(devices: &[AdbDevice]) -> usize {
+        let mut identities: HashSet<String> = HashSet::new();
+
+        for device in devices
+            .iter()
+            .filter(|device| device.state == AdbDeviceState::Connected)
+        {
+            match Self::device_identity(device) {
+                Some(identity) => {
+                    identities.insert(identity);
+                }
+                None => {
+                    identities.insert(device.serial_number.clone());
+                }
+            }
+        }
+
+        identities.len()
+    }
+
+    /// Extracts a stable `model:device` identity from the device description when available.
+    fn device_identity(device: &AdbDevice) -> Option<String> {
+        let description: &str = device.description.as_deref()?;
+        let model: Option<&str> = Self::find_field(&description, "model");
+        let device_name: Option<&str> = Self::find_field(&description, "device");
+
+        match (model, device_name) {
+            (Some(model), Some(device_name)) => Some(format!("{model}:{device_name}")),
+            _ => None,
+        }
+    }
+
+    fn find_field<'a>(description: &'a str, key: &str) -> Option<&'a str> {
+        let prefix: String = format!("{key}:");
+        description.split_whitespace().find_map(|token: &str| {
+            let value: &str = token.strip_prefix(&prefix)?;
+            if value.is_empty() {
+                None
+            } else {
+                Some(value)
+            }
+        })
     }
 
     fn status_message(status: &AdbConnectionStatus) -> String {
@@ -256,7 +329,10 @@ impl AdbClient {
         }
     }
 
-    async fn resolve_target(&self, app: &AppHandle) -> Result<(AdbExecutable, AdbDevice), AppError> {
+    async fn resolve_target(
+        &self,
+        app: &AppHandle,
+    ) -> Result<(AdbExecutable, AdbDevice), AppError> {
         let adb_state: AdbState = self.state(app).await?;
 
         let executable: AdbExecutable = adb_state.executable.ok_or_else(|| AppError::Parse {
@@ -299,7 +375,9 @@ impl AdbClient {
         let (executable, device) = self.resolve_target(app).await?;
         let reader: AppListReader = AppListReader::new(self.command_runner());
 
-        reader.read_detail(app, &executable, &device, &package).await
+        reader
+            .read_detail(app, &executable, &device, &package)
+            .await
     }
 
     pub async fn set_app_enabled(
@@ -311,7 +389,9 @@ impl AdbClient {
         let (executable, device) = self.resolve_target(app).await?;
         let runner: AppActionRunner = AppActionRunner::new(self.command_runner());
 
-        runner.set_enabled(app, &executable, &device, &package, enabled).await
+        runner
+            .set_enabled(app, &executable, &device, &package, enabled)
+            .await
     }
 
     pub async fn force_stop_app(&self, app: &AppHandle, package: String) -> Result<(), AppError> {
@@ -325,7 +405,9 @@ impl AdbClient {
         let (executable, device) = self.resolve_target(app).await?;
         let runner: AppActionRunner = AppActionRunner::new(self.command_runner());
 
-        runner.clear_cache(app, &executable, &device, &package).await
+        runner
+            .clear_cache(app, &executable, &device, &package)
+            .await
     }
 
     pub async fn clear_app_data(&self, app: &AppHandle, package: String) -> Result<(), AppError> {
@@ -353,10 +435,13 @@ impl AdbClient {
         })
     }
 
-    pub async fn list_directory(&self, app: &AppHandle, path: String) -> Result<Vec<FileEntry>, AppError> {
+    pub async fn list_directory(
+        &self,
+        app: &AppHandle,
+        path: String,
+    ) -> Result<Vec<FileEntry>, AppError> {
         let (executable, device) = self.resolve_target(app).await?;
-        let root_available: bool =
-            detect_root(self.command_runner(), &executable, &device).await;
+        let root_available: bool = detect_root(self.command_runner(), &executable, &device).await;
 
         if !is_allowed(&path, root_available) {
             return Err(AppError::Parse {
@@ -371,28 +456,31 @@ impl AdbClient {
 
     pub async fn create_directory(&self, app: &AppHandle, path: String) -> Result<(), AppError> {
         let (executable, device) = self.resolve_target(app).await?;
-        let root_available: bool =
-            detect_root(self.command_runner(), &executable, &device).await;
+        let root_available: bool = detect_root(self.command_runner(), &executable, &device).await;
 
         if !is_allowed(&path, root_available) {
             return Err(AppError::Parse {
-                message: "Cannot create directories outside accessible storage without root access.".to_string(),
+                message:
+                    "Cannot create directories outside accessible storage without root access."
+                        .to_string(),
                 command_output: String::new(),
             });
         }
 
         let runner: FileActionRunner = FileActionRunner::new(self.command_runner());
-        runner.create_directory(app, &executable, &device, &path).await
+        runner
+            .create_directory(app, &executable, &device, &path)
+            .await
     }
 
     pub async fn delete_path(&self, app: &AppHandle, path: String) -> Result<(), AppError> {
         let (executable, device) = self.resolve_target(app).await?;
-        let root_available: bool =
-            detect_root(self.command_runner(), &executable, &device).await;
+        let root_available: bool = detect_root(self.command_runner(), &executable, &device).await;
 
         if !is_allowed(&path, root_available) {
             return Err(AppError::Parse {
-                message: "Cannot delete outside accessible storage without root access.".to_string(),
+                message: "Cannot delete outside accessible storage without root access."
+                    .to_string(),
                 command_output: String::new(),
             });
         }
@@ -409,36 +497,49 @@ impl AdbClient {
         data_base64: String,
     ) -> Result<(), AppError> {
         let (executable, device) = self.resolve_target(app).await?;
-        let root_available: bool =
-            detect_root(self.command_runner(), &executable, &device).await;
+        let root_available: bool = detect_root(self.command_runner(), &executable, &device).await;
 
         if !is_allowed(&device_dir, root_available) {
             return Err(AppError::Parse {
-                message: "Cannot upload outside accessible storage without root access.".to_string(),
+                message: "Cannot upload outside accessible storage without root access."
+                    .to_string(),
                 command_output: String::new(),
             });
         }
 
         let transfer: FileTransfer = FileTransfer::new(self.command_runner());
         transfer
-            .upload_file(app, &executable, &device, &device_dir, &filename, &data_base64)
+            .upload_file(
+                app,
+                &executable,
+                &device,
+                &device_dir,
+                &filename,
+                &data_base64,
+            )
             .await
     }
 
-    pub async fn download_file(&self, app: &AppHandle, device_path: String) -> Result<FileContent, AppError> {
+    pub async fn download_file(
+        &self,
+        app: &AppHandle,
+        device_path: String,
+    ) -> Result<FileContent, AppError> {
         let (executable, device) = self.resolve_target(app).await?;
-        let root_available: bool =
-            detect_root(self.command_runner(), &executable, &device).await;
+        let root_available: bool = detect_root(self.command_runner(), &executable, &device).await;
 
         if !is_allowed(&device_path, root_available) {
             return Err(AppError::Parse {
-                message: "Cannot download outside accessible storage without root access.".to_string(),
+                message: "Cannot download outside accessible storage without root access."
+                    .to_string(),
                 command_output: String::new(),
             });
         }
 
         let transfer: FileTransfer = FileTransfer::new(self.command_runner());
-        transfer.download_file(app, &executable, &device, &device_path).await
+        transfer
+            .download_file(app, &executable, &device, &device_path)
+            .await
     }
 
     /// Detect the connected device's Android version and runtime capabilities
@@ -459,6 +560,87 @@ impl AdbClient {
 impl Default for AdbClient {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::adb::types::AdbConnectionStatus;
+
+    fn device(serial: &str, description: Option<&str>, state: AdbDeviceState) -> AdbDevice {
+        AdbDevice {
+            serial_number: serial.to_string(),
+            state,
+            description: description.map(ToString::to_string),
+        }
+    }
+
+    const IDENTITY: &str = "product:X model:AC2001 device:Nord transport_id:1";
+
+    #[test]
+    fn single_connected_device_yields_connected() {
+        let devices: Vec<AdbDevice> = vec![device(
+            "serial-1",
+            Some(IDENTITY),
+            AdbDeviceState::Connected,
+        )];
+        assert_eq!(
+            AdbClient::connection_status(&devices),
+            AdbConnectionStatus::Connected
+        );
+    }
+
+    #[test]
+    fn same_physical_device_through_multiple_adb_entries_yields_connected() {
+        let devices: Vec<AdbDevice> = vec![
+            device(
+                "192.168.1.97:41595",
+                Some(IDENTITY),
+                AdbDeviceState::Connected,
+            ),
+            device("adb-abc._tcp", Some(IDENTITY), AdbDeviceState::Connected),
+        ];
+        assert_eq!(
+            AdbClient::connection_status(&devices),
+            AdbConnectionStatus::Connected
+        );
+    }
+
+    #[test]
+    fn two_distinct_physical_devices_yield_multiple_devices() {
+        let devices: Vec<AdbDevice> = vec![
+            device(
+                "serial-a",
+                Some("product:P1 model:M1 device:D1"),
+                AdbDeviceState::Connected,
+            ),
+            device(
+                "serial-b",
+                Some("product:P2 model:M2 device:D2"),
+                AdbDeviceState::Connected,
+            ),
+        ];
+        assert_eq!(
+            AdbClient::connection_status(&devices),
+            AdbConnectionStatus::MultipleDevices
+        );
+    }
+
+    #[test]
+    fn offline_entry_without_model_uses_serial_identity() {
+        let devices: Vec<AdbDevice> = vec![
+            device(
+                "offline-serial",
+                Some("product:P model:M device:D"),
+                AdbDeviceState::Offline,
+            ),
+            device("live-serial", Some(IDENTITY), AdbDeviceState::Connected),
+        ];
+        assert_eq!(
+            AdbClient::connection_status(&devices),
+            AdbConnectionStatus::Connected
+        );
     }
 }
 

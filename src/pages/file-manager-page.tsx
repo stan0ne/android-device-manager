@@ -118,6 +118,16 @@ export function FileManagerPage(): ReactElement {
     return <LoadingView label="Loading file manager..." />;
   }
 
+  if (!connected) {
+    return (
+      <EmptyState
+        description="Connect an Android device over ADB to browse and transfer files."
+        icon={<FolderOpen className="h-6 w-6" aria-hidden="true" />}
+        title="No Android device connected"
+      />
+    );
+  }
+
   if (status === "error") {
     if (!connected) {
       return (

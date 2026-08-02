@@ -70,6 +70,9 @@ mod tests {
 
     #[test]
     fn density_rank_orders_icons() {
-        assert!(density_rank("res/mipmap-xxxhdpi/ic_launcher.png") > density_rank("res/mipmap-hdpi/ic_launcher.png"));
+        assert!(
+            density_rank("res/mipmap-xxxhdpi/ic_launcher.png")
+                > density_rank("res/mipmap-hdpi/ic_launcher.png")
+        );
     }
 }

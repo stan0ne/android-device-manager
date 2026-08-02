@@ -167,6 +167,16 @@ export function AppManagerPage(): ReactElement {
     return <ErrorView message={error?.message ?? "Applications could not be loaded."} title="Application list unavailable" />;
   }
 
+  if (!connected) {
+    return (
+      <EmptyState
+        description="Connect an Android device over ADB to browse and manage its installed applications."
+        icon={<PackageSearch className="h-6 w-6" aria-hidden="true" />}
+        title="No Android device connected"
+      />
+    );
+  }
+
   return (
     <div className="h-full overflow-auto p-6 pb-16">
       <div className="flex flex-col gap-4">

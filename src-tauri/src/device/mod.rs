@@ -21,22 +21,14 @@ pub fn real_product_value(
     base_key: &str,
     fallback_keys: &[&str],
 ) -> String {
-    let base: &str = props
-        .get(base_key)
-        .map(String::as_str)
-        .unwrap_or("")
-        .trim();
+    let base: &str = props.get(base_key).map(String::as_str).unwrap_or("").trim();
 
     if !base.is_empty() && !is_generic_product_value(base) {
         return base.to_string();
     }
 
     for key in fallback_keys {
-        let value: &str = props
-            .get(*key)
-            .map(String::as_str)
-            .unwrap_or("")
-            .trim();
+        let value: &str = props.get(*key).map(String::as_str).unwrap_or("").trim();
         if !value.is_empty() && !is_generic_product_value(value) {
             return value.to_string();
         }
@@ -54,7 +46,14 @@ pub fn real_product_value(
 fn is_generic_product_value(value: &str) -> bool {
     let lower: String = value.to_lowercase();
     const GENERIC_MARKERS: &[&str] = &[
-        "phh", "treble", "gsi", "mainline", "generic", "emulator", "sdk_gphone", "unknown",
+        "phh",
+        "treble",
+        "gsi",
+        "mainline",
+        "generic",
+        "emulator",
+        "sdk_gphone",
+        "unknown",
     ];
 
     GENERIC_MARKERS.iter().any(|marker| lower.contains(marker))
@@ -80,11 +79,7 @@ pub fn real_codename(props: &HashMap<String, String>) -> String {
         "ro.product.odm.name",
         "ro.product.name",
     ] {
-        let value: &str = props
-            .get(key)
-            .map(String::as_str)
-            .unwrap_or("")
-            .trim();
+        let value: &str = props.get(key).map(String::as_str).unwrap_or("").trim();
         if !value.is_empty() && !is_generic_product_value(value) {
             return value.to_string();
         }
@@ -105,10 +100,7 @@ mod tests {
     fn real_product_value_uses_base_on_normal_device() {
         let props: HashMap<String, String> = HashMap::from([
             ("ro.product.model".to_string(), "Pixel 8".to_string()),
-            (
-                "ro.product.vendor.model".to_string(),
-                "gcar".to_string(),
-            ),
+            ("ro.product.vendor.model".to_string(), "gcar".to_string()),
         ]);
 
         assert_eq!(
@@ -120,7 +112,10 @@ mod tests {
     #[test]
     fn real_product_value_falls_back_on_gsi_placeholder() {
         let props: HashMap<String, String> = HashMap::from([
-            ("ro.product.model".to_string(), "Phh-Treble with GApps".to_string()),
+            (
+                "ro.product.model".to_string(),
+                "Phh-Treble with GApps".to_string(),
+            ),
             ("ro.product.vendor.model".to_string(), "SM-T517".to_string()),
             ("ro.product.odm.model".to_string(), "SM-T517".to_string()),
             ("ro.product.manufacturer".to_string(), "unknown".to_string()),
@@ -131,7 +126,11 @@ mod tests {
         ]);
 
         assert_eq!(
-            real_product_value(&props, "ro.product.model", &["ro.product.vendor.model", "ro.product.odm.model"]),
+            real_product_value(
+                &props,
+                "ro.product.model",
+                &["ro.product.vendor.model", "ro.product.odm.model"]
+            ),
             "SM-T517"
         );
         assert_eq!(
@@ -179,7 +178,10 @@ mod tests {
     #[test]
     fn real_codename_keeps_meaningful_release_codename() {
         let props: HashMap<String, String> = HashMap::from([
-            ("ro.build.version.codename".to_string(), "Tiramisu".to_string()),
+            (
+                "ro.build.version.codename".to_string(),
+                "Tiramisu".to_string(),
+            ),
             ("ro.product.name".to_string(), "device_name".to_string()),
         ]);
 

@@ -70,7 +70,10 @@ fn split_show_label(rest: &str) -> Option<(&str, &str)> {
     while let Some(pos) = rest[search_from..].find(needle) {
         let abs_pos = search_from + pos;
         let preceded_by_ws = abs_pos == 0
-            || rest.as_bytes().get(abs_pos - 1).map_or(false, |b| b.is_ascii_whitespace());
+            || rest
+                .as_bytes()
+                .get(abs_pos - 1)
+                .map_or(false, |b| b.is_ascii_whitespace());
         if preceded_by_ws {
             let pkg = rest[..abs_pos].trim();
             let label = rest[abs_pos + needle.len()..].trim();
@@ -185,7 +188,10 @@ fn extract_label_from_line(line: &str) -> Option<String> {
                 .trim()
                 .trim_matches('"')
                 .trim();
-            if !value.is_empty() && !value.starts_with("0x") && !value.chars().all(|c| c.is_ascii_digit()) {
+            if !value.is_empty()
+                && !value.starts_with("0x")
+                && !value.chars().all(|c| c.is_ascii_digit())
+            {
                 return Some(value.to_string());
             }
         }
@@ -247,7 +253,9 @@ fn parse_timestamp(value: &str) -> Option<u64> {
     }
 
     // Try date format: YYYY-MM-DD HH:MM:SS (or YYYY-MM-DD)
-    let parts: Vec<&str> = trimmed.split(|c: char| c == '-' || c == ' ' || c == ':').collect();
+    let parts: Vec<&str> = trimmed
+        .split(|c: char| c == '-' || c == ' ' || c == ':')
+        .collect();
     if parts.len() >= 3 {
         let y: i64 = parts[0].parse().ok()?;
         let m: i64 = parts[1].parse().ok()?;
@@ -288,7 +296,10 @@ mod tests {
     #[test]
     fn parse_timestamp_handles_date_format() {
         // 2024-01-15 10:30:00 UTC = 1705314600000 ms
-        assert_eq!(parse_timestamp("2024-01-15 10:30:00"), Some(1_705_314_600_000));
+        assert_eq!(
+            parse_timestamp("2024-01-15 10:30:00"),
+            Some(1_705_314_600_000)
+        );
     }
 
     #[test]
@@ -346,8 +357,12 @@ mod tests {
 
     #[test]
     fn parse_enabled_reads_integer_state() {
-        assert!(parse_enabled("    User 0: installed=true enabled=1 instant=false"));
-        assert!(!parse_enabled("    User 0: installed=true enabled=2 instant=false"));
+        assert!(parse_enabled(
+            "    User 0: installed=true enabled=1 instant=false"
+        ));
+        assert!(!parse_enabled(
+            "    User 0: installed=true enabled=2 instant=false"
+        ));
         assert!(parse_enabled("    enabled=true\n"));
         assert!(!parse_enabled("    enabled=0\n"));
     }
@@ -356,8 +371,15 @@ mod tests {
     fn parse_show_label_handles_space_separator() {
         let output = "package:com.amazon.mShop.android.shopping label:Amazon Shopping\npackage:com.example.app label:Example App\n";
         let map = parse_show_label(output);
-        assert_eq!(map.get("com.amazon.mShop.android.shopping").map(|s| s.as_str()), Some("Amazon Shopping"));
-        assert_eq!(map.get("com.example.app").map(|s| s.as_str()), Some("Example App"));
+        assert_eq!(
+            map.get("com.amazon.mShop.android.shopping")
+                .map(|s| s.as_str()),
+            Some("Amazon Shopping")
+        );
+        assert_eq!(
+            map.get("com.example.app").map(|s| s.as_str()),
+            Some("Example App")
+        );
     }
 
     #[test]
@@ -365,7 +387,11 @@ mod tests {
         // Some Android versions use a tab between package name and label:
         let output = "package:com.amazon.mShop.android.shopping\tlabel:Amazon Shopping\n";
         let map = parse_show_label(output);
-        assert_eq!(map.get("com.amazon.mShop.android.shopping").map(|s| s.as_str()), Some("Amazon Shopping"));
+        assert_eq!(
+            map.get("com.amazon.mShop.android.shopping")
+                .map(|s| s.as_str()),
+            Some("Amazon Shopping")
+        );
     }
 
     #[test]
@@ -382,7 +408,10 @@ mod tests {
         // because it is NOT preceded by whitespace.
         let output = "package:com.some.label:weird label:Real Label\n";
         let map = parse_show_label(output);
-        assert_eq!(map.get("com.some.label:weird").map(|s| s.as_str()), Some("Real Label"));
+        assert_eq!(
+            map.get("com.some.label:weird").map(|s| s.as_str()),
+            Some("Real Label")
+        );
     }
 
     const FIXTURE_DUMPSYS_API24: &str =
@@ -405,7 +434,10 @@ mod tests {
 
         assert_eq!(map.get("com.android.dialer").unwrap().label, "Phone");
         assert_eq!(map.get("com.android.mms").unwrap().label, "Messages");
-        assert_eq!(map.get("com.android.calculator2").unwrap().label, "Calculator");
+        assert_eq!(
+            map.get("com.android.calculator2").unwrap().label,
+            "Calculator"
+        );
         assert_eq!(map.get("com.example.terminal").unwrap().label, "");
     }
 
@@ -416,8 +448,14 @@ mod tests {
 
         assert_eq!(map.get("com.android.systemui").unwrap().label, "System UI");
         assert_eq!(map.get("com.android.settings").unwrap().label, "Settings");
-        assert_eq!(map.get("com.example.messenger").unwrap().label, "Example Messenger");
-        assert_eq!(map.get("org.mozilla.firefox").unwrap().label, "Firefox Browser");
+        assert_eq!(
+            map.get("com.example.messenger").unwrap().label,
+            "Example Messenger"
+        );
+        assert_eq!(
+            map.get("org.mozilla.firefox").unwrap().label,
+            "Firefox Browser"
+        );
         assert_eq!(map.get("com.example.unlabeled").unwrap().label, "");
     }
 
@@ -436,7 +474,10 @@ mod tests {
         let map: HashMap<String, PackageMeta> = parse_dumpsys_packages(FIXTURE_DUMPSYS_API30);
 
         assert_eq!(map.get("com.android.chrome").unwrap().label, "Chrome");
-        assert_eq!(map.get("com.google.android.apps.docs").unwrap().label, "Docs");
+        assert_eq!(
+            map.get("com.google.android.apps.docs").unwrap().label,
+            "Docs"
+        );
         assert_eq!(map.get("com.example.hexlabel").unwrap().label, "");
     }
 
@@ -444,7 +485,10 @@ mod tests {
     fn fixture_api31_parses_labels_from_application_info() {
         let map: HashMap<String, PackageMeta> = parse_dumpsys_packages(FIXTURE_DUMPSYS_API31);
 
-        assert_eq!(map.get("com.google.android.youtube").unwrap().label, "YouTube");
+        assert_eq!(
+            map.get("com.google.android.youtube").unwrap().label,
+            "YouTube"
+        );
         assert_eq!(map.get("com.whatsapp").unwrap().label, "WhatsApp");
         assert_eq!(map.get("com.facebook.katana").unwrap().label, "Facebook");
     }
@@ -453,17 +497,32 @@ mod tests {
     fn fixture_show_label_api31_maps_package_to_label() {
         let map: HashMap<String, String> = parse_show_label(FIXTURE_SHOW_LABEL_API31);
 
-        assert_eq!(map.get("com.google.android.youtube").map(|s| s.as_str()), Some("YouTube"));
-        assert_eq!(map.get("com.whatsapp").map(|s| s.as_str()), Some("WhatsApp"));
-        assert_eq!(map.get("com.instagram.android").map(|s| s.as_str()), Some("Instagram"));
-        assert_eq!(map.get("com.google.android.apps.maps").map(|s| s.as_str()), Some("Maps"));
+        assert_eq!(
+            map.get("com.google.android.youtube").map(|s| s.as_str()),
+            Some("YouTube")
+        );
+        assert_eq!(
+            map.get("com.whatsapp").map(|s| s.as_str()),
+            Some("WhatsApp")
+        );
+        assert_eq!(
+            map.get("com.instagram.android").map(|s| s.as_str()),
+            Some("Instagram")
+        );
+        assert_eq!(
+            map.get("com.google.android.apps.maps").map(|s| s.as_str()),
+            Some("Maps")
+        );
         // Placeholder labels (package == label, or numeric) are still parsed;
         // filtering happens later in the label resolver.
         assert_eq!(
             map.get("com.example.unlabeled").map(|s| s.as_str()),
             Some("com.example.unlabeled")
         );
-        assert_eq!(map.get("com.example.numeric").map(|s| s.as_str()), Some("12345"));
+        assert_eq!(
+            map.get("com.example.numeric").map(|s| s.as_str()),
+            Some("12345")
+        );
     }
 
     const FIXTURE_DUMPSYS_API31_COLON: &str =
@@ -522,9 +581,8 @@ mod tests {
     #[test]
     fn parse_dumpsys_packages_ignores_version_before_first_header() {
         // versionName appearing before any `Package [` header must be dropped.
-        let output: String = String::from("versionName=1.0\n")
-            + "Package [com.real] (x):\n"
-            + "  versionName=2.0\n";
+        let output: String =
+            String::from("versionName=1.0\n") + "Package [com.real] (x):\n" + "  versionName=2.0\n";
         let map: HashMap<String, PackageMeta> = parse_dumpsys_packages(&output);
         assert_eq!(map.get("com.real").unwrap().version_name, "2.0");
     }

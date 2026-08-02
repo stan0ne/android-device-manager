@@ -32,8 +32,12 @@ impl<'a> FileActionRunner<'a> {
         device: &AdbDevice,
         path: &str,
     ) -> Result<(), AppError> {
-        self.run_shell(executable, device, &format!("mkdir -p {}", shell_quote(path)))
-            .await?;
+        self.run_shell(
+            executable,
+            device,
+            &format!("mkdir -p {}", shell_quote(path)),
+        )
+        .await?;
         notify(app, "success", &format!("Created {path}"));
         Ok(())
     }

@@ -86,7 +86,10 @@ mod tests {
         let strategies: Vec<LabelStrategy> = LabelStrategy::ordered_for(&cap(24, false));
 
         assert!(!strategies.contains(&LabelStrategy::ShowLabel));
-        assert_eq!(strategies.first(), Some(&LabelStrategy::DumpsysApplicationInfo));
+        assert_eq!(
+            strategies.first(),
+            Some(&LabelStrategy::DumpsysApplicationInfo)
+        );
         assert!(strategies.contains(&LabelStrategy::ApkPull));
         assert_eq!(strategies.last(), Some(&LabelStrategy::PrettyPackageName));
     }

@@ -4,9 +4,9 @@ use tauri::AppHandle;
 use crate::adb::client::AdbClient;
 use crate::adb::types::{AdbSettings, AdbState};
 use crate::apps::types::{AppFilter, AppSort, InstalledApp};
+use crate::compat::capabilities::DeviceCapabilities;
 use crate::device::dashboard::DashboardState;
 use crate::device::info::{DeviceInfoState, DeviceUsage};
-use crate::compat::capabilities::DeviceCapabilities;
 use crate::errors::AppError;
 use crate::files::types::{FileContent, FileEntry, FileManagerState};
 
@@ -116,7 +116,9 @@ pub async fn list_installed_apps(
     filter: AppFilter,
     sort: AppSort,
 ) -> Result<Vec<InstalledApp>, AppError> {
-    AdbClient::new().list_installed_apps(&app, filter, sort).await
+    AdbClient::new()
+        .list_installed_apps(&app, filter, sort)
+        .await
 }
 
 #[tauri::command]
@@ -125,8 +127,14 @@ pub async fn get_installed_app(app: AppHandle, package: String) -> Result<Instal
 }
 
 #[tauri::command]
-pub async fn set_app_enabled(app: AppHandle, package: String, enabled: bool) -> Result<(), AppError> {
-    AdbClient::new().set_app_enabled(&app, package, enabled).await
+pub async fn set_app_enabled(
+    app: AppHandle,
+    package: String,
+    enabled: bool,
+) -> Result<(), AppError> {
+    AdbClient::new()
+        .set_app_enabled(&app, package, enabled)
+        .await
 }
 
 #[tauri::command]
@@ -176,7 +184,9 @@ pub async fn upload_file(
     filename: String,
     data_base64: String,
 ) -> Result<(), AppError> {
-    AdbClient::new().upload_file(&app, device_dir, filename, data_base64).await
+    AdbClient::new()
+        .upload_file(&app, device_dir, filename, data_base64)
+        .await
 }
 
 #[tauri::command]

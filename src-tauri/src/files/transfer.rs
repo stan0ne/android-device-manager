@@ -24,11 +24,7 @@ impl<'a> FileTransfer<'a> {
     ) -> Result<FileContent, AppError> {
         emit_progress(app, "Pulling file", 0, 2);
 
-        let name: String = device_path
-            .rsplit('/')
-            .next()
-            .unwrap_or("file")
-            .to_string();
+        let name: String = device_path.rsplit('/').next().unwrap_or("file").to_string();
         let tmp_path: std::path::PathBuf =
             std::env::temp_dir().join(format!("android_file_wiz_{}", sanitize(&name)));
 
@@ -41,7 +37,10 @@ impl<'a> FileTransfer<'a> {
             ])
             .collect();
 
-        let result = self.runner.run_allow_failure(&executable.path, &pull_args).await;
+        let result = self
+            .runner
+            .run_allow_failure(&executable.path, &pull_args)
+            .await;
         if let Err(error) = result {
             return Err(error);
         } else if let Ok(output) = &result {
@@ -117,7 +116,10 @@ impl<'a> FileTransfer<'a> {
             ])
             .collect();
 
-        let result = self.runner.run_allow_failure(&executable.path, &push_args).await;
+        let result = self
+            .runner
+            .run_allow_failure(&executable.path, &push_args)
+            .await;
         let _ = std::fs::remove_file(&tmp_path);
 
         match result {
@@ -170,7 +172,9 @@ fn push_error_message(destination: &str, combined: &str) -> String {
         format!(
             "Could not upload to {destination}: the destination is not writable on this Android version. Pushing to system-protected partitions may require root access."
         )
-    } else if combined.contains("Read-only file system") || combined.contains("read-only file system") {
+    } else if combined.contains("Read-only file system")
+        || combined.contains("read-only file system")
+    {
         format!("Could not upload to {destination}: the destination is a read-only filesystem.")
     } else if combined.contains("No space left") {
         format!("Could not upload to {destination}: the device storage is full.")

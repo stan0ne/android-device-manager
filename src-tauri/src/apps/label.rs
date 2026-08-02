@@ -41,7 +41,9 @@ pub fn extract_label(apk: &Path) -> Option<String> {
             let arsc = match read_entry(&mut archive, "resources.arsc") {
                 Some(a) => a,
                 None => {
-                    eprintln!("[extract_label] resources.arsc not found for Reference label in {apk:?}");
+                    eprintln!(
+                        "[extract_label] resources.arsc not found for Reference label in {apk:?}"
+                    );
                     return None;
                 }
             };
@@ -106,7 +108,8 @@ fn parse_manifest_label(xml: &[u8]) -> Option<LabelValue> {
                     let data: u32 = le_u32(xml, attr_pos + 16)?;
 
                     let res_id = resource_ids.get(attr_name_idx).copied().unwrap_or(0);
-                    let attr_name_str = strings.get(attr_name_idx).map(|s| s.as_str()).unwrap_or("");
+                    let attr_name_str =
+                        strings.get(attr_name_idx).map(|s| s.as_str()).unwrap_or("");
 
                     if res_id == 0x01010001 || attr_name_str == "label" {
                         return match data_type {
@@ -317,11 +320,13 @@ fn resolve_string_resource(arsc: &[u8], res_id: u32) -> Option<String> {
 }
 
 fn le_u16(b: &[u8], off: usize) -> Option<u16> {
-    b.get(off..off + 2).map(|s| u16::from_le_bytes([s[0], s[1]]))
+    b.get(off..off + 2)
+        .map(|s| u16::from_le_bytes([s[0], s[1]]))
 }
 
 fn le_u32(b: &[u8], off: usize) -> Option<u32> {
-    b.get(off..off + 4).map(|s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+    b.get(off..off + 4)
+        .map(|s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
 }
 
 #[cfg(test)]

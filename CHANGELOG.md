@@ -8,8 +8,13 @@
 - **Toolbar ik� tooltipleri** — tüm ikonlara hover bilgisi (1.5s gecikmeli, temaya uygun balon); ikonlar büyütüldü (h-4→h-5).
 - **Hata yakalayıcılar** — `ErrorBoundary` + global uncaught error/rejection yakalayıcı: Runtime hatası beyaz ekran yerine kırmızı ekranda mesaj/stack gösterir.
 - **Connect dialogu otomatik açılış** — uygulama açılışında cihaz bağlı değilse dialog kendiliğinden açılır.
+- **Pair→Connect akış iyileştirmesi** — dialog açıldığında cihaz bağlı değilse **Pair**, bağlıysa **Connect** sekmesi varsayılan gelir. Pair başarılı ama cihaz bağlı değilse Connect sekmesine geçerken adresin **IP kısmını** otomatik doldurur (sadece bağlantı portu girilir).
+- **Otomatik ADB durum izleme** — uygulama her 5 saniyede bir ADB durumunu sessizce kontrol eder; cihaz koptuğunda dashboard/device info dahil tüm sayfalar otomatik olarak güncel boş/hata durumuna geçer.
 
 ### Fixed
+- **Aynı cihazın çoklu ADB kaydı** — aynı fiziksel cihaz `adb` listesinde hem IP:port hem mDNS (`adb-<serial>._adb-tls-connect._tcp`) görünür ve aynı `model:device` bunları taşır; artık iki ayrı kayıt "Multiple devices" olarak sayılmaz, tek cihaz olarak `Connected` gösterilir.
+- **`adb connect` sonrası cihaz görünmezliği** — connect başarılı olduğunda cihaz `adb devices` listesine gecikmeli eklenebilir; 12×300ms poll ile cihaz görünene kadar beklenir.
+- **App/File manager kopunca eski veri tutma** — cihaz bağlantısı kopmuşken `status` "ready" kalsa bile `connected=false` olduğu an "No Android device connected" boş ekranı gösterilir.
 - **Boş/beyaz ekran** — `DeviceSelector`'daki zustand selector (her çağrıda yeni dizi döndüren `?? []`) React `useSyncExternalStore` sonsuz döngüsüne yol açıyordu; stable reference selector ile düzeltildi.
 - **vite dev sunucusu boş ekran** — `server.host: "0.0.0.0"` eklendi; tauri dev'in IPv6-only bind nedeniyle frontend'e bağlanamaması giderildi.
 - **Dashboard bağlantı sonrası güncelleme** — ADB bağlantı durumu değişince dashboard yeniden yüklenir; "Multiple devices connected" boş ekranı eklendi.

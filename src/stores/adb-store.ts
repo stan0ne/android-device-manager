@@ -24,6 +24,7 @@ type AdbStore = {
   error: AppError | null;
   load: () => Promise<void>;
   refresh: () => Promise<void>;
+  poll: () => Promise<void>;
   reconnect: () => Promise<void>;
   connect: (hostPort: string) => Promise<void>;
   pair: (hostPort: string, pairingCode: string) => Promise<void>;
@@ -77,7 +78,7 @@ function asAppError(error: unknown): AppError {
   };
 }
 
-export const useAdbStore = create<AdbStore>((set) => ({
+export const useAdbStore = create<AdbStore>((set, get) => ({
   status: "idle",
   settings: null,
   state: null,
@@ -106,6 +107,25 @@ export const useAdbStore = create<AdbStore>((set) => ({
       set({ state, capabilities, status: "ready", error: null });
     } catch (error: unknown) {
       set({ status: "error", error: asAppError(error) });
+    }
+  },
+  poll: async () => {
+    try {
+      const state: AdbState = await refreshAdbState();
+      const previous: AdbState | null = get().state;
+
+      const didChange: boolean =
+        previous === null ||
+        previous.status !== state.status ||
+        previous.selectedDevice?.serialNumber !== state.selectedDevice?.serialNumber;
+
+      const capabilities: DeviceCapabilities | null = didChange
+        ? await loadCapabilitiesIfConnected(state)
+        : get().capabilities;
+
+      set({ state, capabilities, status: "ready", error: null });
+    } catch {
+      // keep the last known state; transient ADB failures are silent during polling
     }
   },
   reconnect: async () => {

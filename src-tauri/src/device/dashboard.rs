@@ -492,7 +492,10 @@ mod tests {
     #[test]
     fn parse_bootloader_status_reads_samsung_gsi_verifiedbootstate() {
         let props: HashMap<String, String> = HashMap::from([
-            ("ro.boot.verifiedbootstate".to_string(), "orange".to_string()),
+            (
+                "ro.boot.verifiedbootstate".to_string(),
+                "orange".to_string(),
+            ),
             ("ro.boot.warranty_bit".to_string(), "1".to_string()),
         ]);
 

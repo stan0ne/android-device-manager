@@ -53,8 +53,10 @@ mod tests {
 
     #[test]
     fn from_props_defaults_to_zero_on_garbage() {
-        let props: HashMap<String, String> =
-            HashMap::from([("ro.build.version.sdk".to_string(), "not-a-number".to_string())]);
+        let props: HashMap<String, String> = HashMap::from([(
+            "ro.build.version.sdk".to_string(),
+            "not-a-number".to_string(),
+        )]);
 
         assert_eq!(AndroidApiLevel::from_props(&props).value(), 0);
     }

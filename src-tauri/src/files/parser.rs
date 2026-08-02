@@ -122,18 +122,27 @@ mod tests {
 
         assert_eq!(entries.len(), 6);
 
-        let android = entries.iter().find(|e| e.name == "Android").expect("Android dir");
+        let android = entries
+            .iter()
+            .find(|e| e.name == "Android")
+            .expect("Android dir");
         assert!(android.is_dir);
         assert_eq!(android.size, 3488);
 
-        let notes = entries.iter().find(|e| e.name == "my notes.txt").expect("notes file");
+        let notes = entries
+            .iter()
+            .find(|e| e.name == "my notes.txt")
+            .expect("notes file");
         assert!(!notes.is_dir);
         assert_eq!(notes.size, 1024);
 
         let link = entries.iter().find(|e| e.name == "link").expect("symlink");
         assert!(link.is_symlink);
 
-        let docs = entries.iter().find(|e| e.name == "Documents").expect("Docs dir");
+        let docs = entries
+            .iter()
+            .find(|e| e.name == "Documents")
+            .expect("Docs dir");
         assert!(docs.is_dir);
 
         let archive = entries

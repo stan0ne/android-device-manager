@@ -363,7 +363,9 @@ impl<'a> DeviceInfoReader<'a> {
                     .await
                 {
                     let value = output.trim().to_string();
-                    if value.len() >= 14 && value.chars().all(|c| c.is_ascii_digit()) && value != "0"
+                    if value.len() >= 14
+                        && value.chars().all(|c| c.is_ascii_digit())
+                        && value != "0"
                     {
                         if !imeis.contains(&value) {
                             imeis.push(value);
@@ -416,10 +418,7 @@ impl AdbClient {
         })
     }
 
-    pub async fn device_usage(
-        &self,
-        app: &tauri::AppHandle,
-    ) -> Result<DeviceUsage, AppError> {
+    pub async fn device_usage(&self, app: &tauri::AppHandle) -> Result<DeviceUsage, AppError> {
         let adb_state: AdbState = self.state(app).await?;
 
         if adb_state.status != AdbConnectionStatus::Connected {
@@ -632,7 +631,11 @@ fn parse_service_call_imei(output: &str) -> Option<String> {
         }
     }
 
-    if imei.len() >= 14 { Some(imei) } else { None }
+    if imei.len() >= 14 {
+        Some(imei)
+    } else {
+        None
+    }
 }
 
 fn parse_storage_info(output: &str) -> Option<StorageInfo> {
@@ -692,13 +695,16 @@ fn parse_cpu_usage(output: &str) -> Option<f64> {
             if parts.next()? != "cpu" {
                 return None;
             }
-            let values: Vec<u64> = parts.filter_map(|value| value.parse::<u64>().ok()).collect();
+            let values: Vec<u64> = parts
+                .filter_map(|value| value.parse::<u64>().ok())
+                .collect();
 
             if values.len() < 4 {
                 return None;
             }
 
-            let idle: u64 = values.get(3).copied().unwrap_or(0) + values.get(4).copied().unwrap_or(0);
+            let idle: u64 =
+                values.get(3).copied().unwrap_or(0) + values.get(4).copied().unwrap_or(0);
             let total: u64 = values.iter().sum();
 
             Some((total, idle))

@@ -372,10 +372,16 @@ mod tests {
         let mut props: HashMap<String, String> = HashMap::new();
         assert!(!has_getprop_imei_source(&props));
 
-        props.insert("ro.ril.miui.imei1".to_string(), "861648006459162".to_string());
+        props.insert(
+            "ro.ril.miui.imei1".to_string(),
+            "861648006459162".to_string(),
+        );
         assert!(has_getprop_imei_source(&props));
 
-        props.insert("persist.radio.imei2".to_string(), "35xxxxxxxxxxxxx".to_string());
+        props.insert(
+            "persist.radio.imei2".to_string(),
+            "35xxxxxxxxxxxxx".to_string(),
+        );
         assert!(has_getprop_imei_source(&props));
     }
 
@@ -405,7 +411,9 @@ mod tests {
     fn cache_only_probe_accepts_flag_on_missing_package() {
         // Flag supported: command fails only because the probe package is gone.
         assert_eq!(
-            cache_only_probe_accepted("Failed: package com.android.doesnotexist.cacheprobe not found"),
+            cache_only_probe_accepted(
+                "Failed: package com.android.doesnotexist.cacheprobe not found"
+            ),
             Some(true)
         );
         // API 24 (Android 7.0) prints exactly "Failed" on a missing package.
@@ -447,4 +455,3 @@ mod tests {
         );
     }
 }
-

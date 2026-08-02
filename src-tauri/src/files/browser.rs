@@ -13,7 +13,12 @@ impl<'a> FileBrowser<'a> {
         Self { runner }
     }
 
-    async fn shell(&self, executable: &AdbExecutable, device: &AdbDevice, command: &str) -> Result<String, crate::errors::AppError> {
+    async fn shell(
+        &self,
+        executable: &AdbExecutable,
+        device: &AdbDevice,
+        command: &str,
+    ) -> Result<String, crate::errors::AppError> {
         let args: Vec<String> = shell_command(&device.serial_number, command);
         let output: CommandOutput = self.runner.run(&executable.path, &args).await?;
         Ok(output.stdout)
@@ -27,7 +32,11 @@ impl<'a> FileBrowser<'a> {
         path: &str,
     ) -> Result<Vec<FileEntry>, crate::errors::AppError> {
         let output: String = self
-            .shell(executable, device, &format!("ls -laL {}", shell_quote(path)))
+            .shell(
+                executable,
+                device,
+                &format!("ls -laL {}", shell_quote(path)),
+            )
             .await?;
         let mut entries: Vec<FileEntry> = parse_ls_output(&output);
 

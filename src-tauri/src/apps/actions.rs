@@ -39,7 +39,10 @@ impl<'a> AppActionRunner<'a> {
             format!("pm clear {flag} {package}")
         };
         let args: Vec<String> = shell_command(&device.serial_number, &command);
-        let output = self.runner.run_allow_failure(&executable.path, &args).await?;
+        let output = self
+            .runner
+            .run_allow_failure(&executable.path, &args)
+            .await?;
         let combined = format!("{}\n{}", output.stdout, output.stderr);
 
         if combined.contains("SecurityException") || combined.contains("Security exception") {
@@ -56,11 +59,10 @@ impl<'a> AppActionRunner<'a> {
         }
 
         if output.status_code != Some(0) {
-            let version_context: String = android_version_context(self.runner, executable, device).await;
+            let version_context: String =
+                android_version_context(self.runner, executable, device).await;
             return Err(AppError::AdbCommandFailed {
-                message: format!(
-                    "Failed to clear data for {package}.{version_context}",
-                ),
+                message: format!("Failed to clear data for {package}.{version_context}",),
                 context: crate::errors::CommandContext {
                     program: executable.path.clone(),
                     args: args.clone(),
@@ -176,8 +178,12 @@ impl<'a> AppActionRunner<'a> {
         device: &AdbDevice,
         package: &str,
     ) -> Result<(), AppError> {
-        self.run_shell(executable, device, &format!("pm uninstall --user 0 {package}"))
-            .await?;
+        self.run_shell(
+            executable,
+            device,
+            &format!("pm uninstall --user 0 {package}"),
+        )
+        .await?;
         notify(app, "success", &format!("Uninstalled {package}"));
         Ok(())
     }
@@ -201,13 +207,15 @@ async fn android_version_context(
     executable: &AdbExecutable,
     device: &AdbDevice,
 ) -> String {
-    let args: Vec<String> = shell_command(&device.serial_number, "getprop ro.build.version.release");
+    let args: Vec<String> =
+        shell_command(&device.serial_number, "getprop ro.build.version.release");
     let release_output = match runner.run_allow_failure(&executable.path, &args).await {
         Ok(output) => output.stdout.trim().to_string(),
         Err(_) => return String::new(),
     };
 
-    let api_args: Vec<String> = shell_command(&device.serial_number, "getprop ro.build.version.sdk");
+    let api_args: Vec<String> =
+        shell_command(&device.serial_number, "getprop ro.build.version.sdk");
     let api_output = match runner.run_allow_failure(&executable.path, &api_args).await {
         Ok(output) => output.stdout.trim().to_string(),
         Err(_) => return String::new(),
@@ -235,7 +243,9 @@ fn format_version_context(release: &str, api: &str) -> Option<String> {
         format!("{release} (API {api})")
     };
 
-    Some(format!(" This may be caused by Android {version} behavior."))
+    Some(format!(
+        " This may be caused by Android {version} behavior."
+    ))
 }
 
 #[cfg(test)]
@@ -245,7 +255,10 @@ mod tests {
     #[test]
     fn version_context_formats_release_and_api() {
         let context: String = format_version_context("13", "33").expect("context");
-        assert_eq!(context, " This may be caused by Android 13 (API 33) behavior.");
+        assert_eq!(
+            context,
+            " This may be caused by Android 13 (API 33) behavior."
+        );
     }
 
     #[test]
@@ -259,5 +272,3 @@ mod tests {
         assert!(format_version_context("", "").is_none());
     }
 }
-
-

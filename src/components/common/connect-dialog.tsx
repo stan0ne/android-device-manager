@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactElement } from "react";
+import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import { Loader2, PlugZap, Usb, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAdbStore } from "@/stores/adb-store";
@@ -24,6 +24,14 @@ function errorMessage(error: unknown): string {
   return "Unknown error.";
 }
 
+function hostWithoutPort(hostPort: string): string {
+  const separatorIndex: number = hostPort.lastIndexOf(":");
+  if (separatorIndex <= 0) {
+    return hostPort;
+  }
+  return hostPort.slice(0, separatorIndex);
+}
+
 export function ConnectDialog(props: ConnectDialogProps): ReactElement | null {
   const connect = useAdbStore((state) => state.connect);
   const pair = useAdbStore((state) => state.pair);
@@ -36,6 +44,17 @@ export function ConnectDialog(props: ConnectDialogProps): ReactElement | null {
   const [pairingCode, setPairingCode] = useState<string>("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (props.open) {
+      const adbState = useAdbStore.getState().state;
+      const status: string | undefined = adbState?.status;
+      const deviceConnected: boolean =
+        props.hasDevice || status === "connected" || status === "multiple_devices";
+
+      setFlow(deviceConnected ? "connect" : "pair");
+    }
+  }, [props.open, props.hasDevice]);
 
   if (!props.open) {
     return null;
@@ -68,8 +87,20 @@ export function ConnectDialog(props: ConnectDialogProps): ReactElement | null {
 
     void pair(hostPort.trim(), pairingCode.trim())
       .then(() => {
-        setActionSuccess(`Paired with ${hostPort.trim()}. Now switch to "Connect" and enter the device's connection IP:port.`);
+        const adbState = useAdbStore.getState().state;
+        const status: string | undefined = adbState?.status;
+
+        if (status === "connected" || status === "multiple_devices") {
+          setActionSuccess(`Paired and connected to ${hostPort.trim()}.`);
+          props.onClose();
+          return;
+        }
+
+        setHostPort(`${hostWithoutPort(hostPort.trim())}:`);
         setFlow("connect");
+        setActionSuccess(
+          `Paired with ${hostPort.trim()}. The device is paired but not yet connected — enter its connection port below to finish.`,
+        );
       })
       .catch((error: unknown) => {
         setActionError(`Pairing failed: ${errorMessage(error)}`);
@@ -153,9 +184,12 @@ export function ConnectDialog(props: ConnectDialogProps): ReactElement | null {
 
             {flow === "connect" ? (
               <form className="mt-3 space-y-3" onSubmit={submitConnect}>
+                <p className="text-xs text-muted-foreground">
+                  Enter the connection address shown under <span className="font-medium">Wireless debugging</span> on your phone (this may differ from the pairing address).
+                </p>
                 <div>
                   <label htmlFor="connect-host" className="mb-1 block text-sm text-muted-foreground">
-                    Device address (IP:port)
+                    Device connection address (IP:port)
                   </label>
                   <input
                     id="connect-host"
